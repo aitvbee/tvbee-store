@@ -1,0 +1,10 @@
+# Baseline profile (wildcard rules, expanded by AGP at build time).
+# Compose, Coil and OkHttp ship their own profiles; these cover our app code and the JSON parsing
+# on the start-up path, so ART compiles them ahead of time instead of interpreting the first minutes
+# of focus moves on a slow box.
+HSPLcom/xingxuan/tv/**->**(**)**
+Lcom/xingxuan/tv/**;
+HSPLkotlinx/serialization/json/**->**(**)**
+HSPLandroidx/compose/foundation/lazy/**->**(**)**
+HSPLandroidx/compose/ui/focus/**->**(**)**
+HSPLandroidx/compose/foundation/text/**->**(**)**

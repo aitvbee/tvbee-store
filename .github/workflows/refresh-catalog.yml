@@ -1,0 +1,50 @@
+# 每天刷新 catalog/catalog.json 里的 Star 数和各应用最新版本，推送后刷新 jsDelivr 缓存。
+# 电视从 jsDelivr 读目录，不再自己调 GitHub API（每个 IP 每小时只有 60 次，80 款应用刷一遍要 160 次）。
+# 应用列表、文案、图片仍由本地的 tools/publish_catalog.sh 发布；两边都会推送 catalog.json，冲突时以本地发布的为准。
+# 写出的目录用 secrets.CATALOG_SIGNING_KEY 签名（tools/sign_json.py），没配置这个 secret 时任务直接失败、不推送。
+name: 刷新目录
+
+on:
+  schedule:
+    - cron: "17 20 * * *"   # 每天北京时间 04:17
+  workflow_dispatch:         # Actions 页面上可手动运行
+
+permissions:
+  contents: write
+
+concurrency:
+  group: catalog
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    if: github.repository == 'aitvbee/tvbee-store'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 安装 Pillow
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq python3-pil
+
+      - name: 刷新 Star 数和最新版本
+        if: hashFiles('catalog/catalog.json') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # 目录签名私钥（~/.xingxuan/catalog-signing.pem 的内容）：仓库 Settings → Secrets and variables → Actions
+          CATALOG_SIGNING_KEY: ${{ secrets.CATALOG_SIGNING_KEY }}
+        # aapt2 用 runner 自带的 Android SDK（$ANDROID_HOME），读新版本 APK 的 versionCode
+        run: python3 tools/refresh_catalog.py catalog/catalog.json
+
+      - name: 提交并刷新 jsDelivr 缓存
+        run: |
+          if git diff --quiet -- catalog/catalog.json; then echo "没有变化"; exit 0; fi
+          # 铁律：仓库里的提交一律署名 aitvbee（GitHub noreply 邮箱，见 tools/owner.sh）
+          git config user.name "aitvbee"
+          git config user.email "368998826+aitvbee@users.noreply.github.com"
+          git commit -q -m "catalog: 每日刷新 Star 数和最新版本" -- catalog/catalog.json
+          # 刚好有人发布了目录：合并，冲突时用发布的版本（-X ours 在 rebase 里指远端），明天再刷新
+          git pull -q --rebase -X ours origin main
+          git push -q origin HEAD:main
+          curl -fsS -o /dev/null "https://purge.jsdelivr.net/gh/${GITHUB_REPOSITORY}@main/catalog/catalog.json" \
+            || echo "jsDelivr 缓存刷新失败，最多 12 小时后自动生效"

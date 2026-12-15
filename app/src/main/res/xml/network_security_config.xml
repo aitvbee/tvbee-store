@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Catalogs and metadata use HTTPS; some third-party APK download CDNs redirect over HTTP,
+     so cleartext traffic is permitted for direct APK downloads and local loopback testing. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

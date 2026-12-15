@@ -1,0 +1,670 @@
+{
+  "apps": [
+    {
+      "id": "smarttube", "repo": "yuliskov/SmartTube", "name": "SmartTube", "category": "video",
+      "skipShots": ["images/new/", "images/screen.png"],
+      "subtitle": "无广告的 YouTube 大屏客户端",
+      "description": "专为电视和盒子打造的 YouTube 客户端：没有广告，可用 SponsorBlock 跳过赞助片段，支持高分辨率与倍速播放，不依赖 Google 服务。",
+      "supports": ["remote", "voice"],
+      "include": "^SmartTube_.*_(armeabi-v7a|arm64-v8a|universal)\\.apk$", "prerelease": true
+    },
+    {
+      "id": "jellyfin", "repo": "jellyfin/jellyfin-androidtv", "name": "Jellyfin", "category": "video",
+      "subtitle": "Jellyfin 官方电视客户端",
+      "description": "连接你自建的 Jellyfin 媒体服务器，在电视上浏览电影、剧集和音乐，支持直接播放与服务器转码。",
+      "supports": ["remote"],
+      "include": "-release\\.apk$"
+    },
+    {
+      "id": "wholphin", "repo": "damontecres/Wholphin", "name": "Wholphin", "category": "video",
+      "subtitle": "另一种 Jellyfin 电视体验",
+      "description": "开源的第三方 Jellyfin 安卓电视客户端，换一套更现代的界面来浏览和播放你的媒体库。",
+      "supports": ["remote"],
+      "include": "^Wholphin(-armeabi-v7a|-arm64-v8a)?\\.apk$"
+    },
+    {
+      "id": "streamyfin", "repo": "streamyfin/streamyfin", "name": "Streamyfin", "category": "video",
+      "subtitle": "现代风格的 Jellyfin 客户端",
+      "description": "基于 Expo 构建的 Jellyfin 客户端，提供单独的电视版安装包。安装包体积较大，下载需要一些时间。",
+      "supports": ["remote"],
+      "include": "tv-apk\\.apk$"
+    },
+    {
+      "id": "nova", "repo": "nova-video-player/aos-AVP", "name": "NOVA", "category": "video",
+      "subtitle": "开源本地 / 局域网视频播放器",
+      "description": "源自 Archos Video Player 的开源播放器，可播放本地、U 盘和局域网共享里的视频，自动匹配海报与简介。",
+      "supports": ["remote"],
+      "include": "-(armeabi-v7a|arm64-v8a|universal)-release\\.apk$"
+    },
+    {
+      "id": "mpv", "repo": "mpv-android/mpv-android", "name": "mpv", "category": "video",
+      "subtitle": "基于 libmpv 的全能播放器",
+      "description": "mpv 的安卓移植版，解码能力强、格式支持全面，适合喜欢自己调校播放参数的玩家。",
+      "supports": ["remote"],
+      "include": "^app-default-(armeabi-v7a|arm64-v8a|universal)-release\\.apk$"
+    },
+    {
+      "id": "justplayer", "repo": "moneytoo/Player", "name": "Just Player", "category": "video",
+      "subtitle": "轻巧的 ExoPlayer 播放器",
+      "description": "基于 ExoPlayer 的简洁视频播放器，界面干净，支持外挂字幕与画面比例切换。",
+      "supports": ["remote"],
+      "include": "^Just\\.Player\\.v[0-9.]+\\.apk$"
+    },
+    {
+      "id": "ghosten", "repo": "GhostenEditor/Ghosten-Player", "name": "Ghosten Player", "category": "video",
+      "subtitle": "网盘直连的影音播放器",
+      "description": "支持网盘直连、元数据刮削、IPTV 与文件管理的视频播放器，提供专门的电视版。",
+      "supports": ["remote"],
+      "include": "^app-(armeabi-v7a|arm64-v8a)-tv-release\\.apk$"
+    },
+    {
+      "id": "bbll", "repo": "xiaye13579/BBLL", "name": "BBLL", "category": "video",
+      "subtitle": "第三方哔哩哔哩电视客户端",
+      "description": "为电视遥控器操作设计的第三方哔哩哔哩客户端，界面简洁，体积小巧。",
+      "supports": ["remote"],
+      "include": "\\.apk$"
+    },
+    {
+      "id": "bv", "repo": "aaa1115910/bv", "name": "BV", "category": "video",
+      "subtitle": "Compose 编写的哔哩哔哩客户端",
+      "description": "使用 Jetpack Compose 编写的第三方哔哩哔哩客户端，支持电视端操作。目前以测试版形式发布。",
+      "supports": ["remote"],
+      "include": "alpha_default_universal\\.apk$", "prerelease": true
+    },
+    {
+      "id": "s0undtv", "repo": "S0und/S0undTV", "name": "S0undTV", "category": "video",
+      "subtitle": "Twitch 电视客户端",
+      "description": "在安卓电视上观看 Twitch 直播的替代客户端。",
+      "supports": ["remote"],
+      "include": "\\.apk$"
+    },
+    {
+      "id": "smarttwitch", "repo": "fgl27/SmartTwitchTV", "name": "SmartTwitchTV", "category": "video",
+      "subtitle": "为电视做的 Twitch 客户端",
+      "description": "基于网页技术的 Twitch 客户端，针对电视遥控器操作做了适配。",
+      "supports": ["remote"],
+      "include": "\\.apk$"
+    },
+    {
+      "id": "marcomovie", "repo": "Pilipala9919/MarcoMovie", "name": "Marco Movie", "category": "video",
+      "subtitle": "多端自适应的国产播放器",
+      "description": "同一套播放器覆盖电视、手机、平板和 Apple TV，这里装的是专门的电视版。只是播放工具，不带影视资源，内容和配置需要自己添加。",
+      "supports": ["remote"],
+      "include": "-android-tv\\.apk$"
+    },
+    {
+      "id": "moonfin", "repo": "Moonfin-Client/Moonfin-Core", "name": "Moonfin", "category": "video",
+      "skipShots": ["assets/images/splash.png"],
+      "subtitle": "精致的 Jellyfin 客户端",
+      "description": "面向手机、电视和桌面的第三方 Jellyfin 客户端，界面更讲究，连接你自建的 Jellyfin 服务器就能看片。",
+      "supports": ["remote"],
+      "include": "^Moonfin_Android_v.*\\.apk$"
+    },
+    {
+      "id": "litefin", "repo": "MoazSalem/litefin", "name": "Litefin", "category": "video",
+      "subtitle": "轻量的 Jellyfin 客户端",
+      "description": "跨平台的 Jellyfin 第三方客户端，体积小、打开快，适合配置不高的盒子。",
+      "supports": ["remote"],
+      "include": "-Android-(arm|arm64|universal)\\.apk$"
+    },
+    {
+      "id": "immichtv", "repo": "giejay/Immich-Android-TV", "name": "Immich TV", "category": "video",
+      "skipShots": ["screenshots/1ef14235-", "immich-function-image"],
+      "subtitle": "在电视上翻自建相册",
+      "description": "连接自建的 Immich 照片备份服务器，在大屏上浏览全家的照片和视频，也能当相册屏保。",
+      "supports": ["remote"],
+      "include": "^ImmichTV-.*\\.apk$"
+    },
+    {
+      "id": "tubehaus", "repo": "biolend83/tubehaus", "name": "TubeHaus", "category": "video",
+      "subtitle": "不登录谷歌的 YouTube",
+      "description": "注重隐私的 YouTube 客户端，不需要谷歌账号、不做追踪，电视上是适合遥控器的界面。也可以自建服务器使用。",
+      "supports": ["remote"],
+      "include": "^TubeHaus-[0-9.]+\\.apk$"
+    },
+    {
+      "id": "flow", "repo": "Flow-Tube/Flow", "name": "Flow", "category": "video",
+      "subtitle": "YouTube 与 YouTube Music 二合一",
+      "description": "用 Jetpack Compose 写的 YouTube 与 YouTube Music 客户端，推荐在本地计算，不依赖谷歌账号。",
+      "supports": ["remote"],
+      "include": "^flow-(armeabi-v7a|arm64-v8a)\\.apk$"
+    },
+    {
+      "id": "tizentube", "repo": "reisxd/TizenTubeCobalt", "name": "TizenTube Cobalt", "category": "video",
+      "subtitle": "YouTube 电视版界面，去广告",
+      "description": "把三星电视上的 TizenTube 搬到安卓电视：使用 YouTube 官方电视界面，同时去掉广告、跳过赞助片段。",
+      "supports": ["remote"],
+      "include": "^cobalt-(arm|arm64)\\.apk$"
+    },
+    {
+      "id": "newpipe", "repo": "TeamNewPipe/NewPipe", "name": "NewPipe", "category": "video",
+      "subtitle": "老牌开源 YouTube 前端",
+      "description": "轻量的开源 YouTube 前端，不需要谷歌服务，支持后台播放和下载。界面主要为手机设计，遥控器也能用。",
+      "supports": ["remote"],
+      "include": "^NewPipe_v[0-9.]+\\.apk$"
+    },
+    {
+      "id": "meetubetv", "repo": "yashoncode/meetube-tv", "name": "MeeTube TV", "category": "video",
+      "skipShots": ["images/new/", "images/screen.png"],
+      "subtitle": "玻璃质感的 YouTube 电视客户端",
+      "description": "MeeTube 的电视专用版：没有广告，按 OK 立刻开始播放，Shorts 也做了大屏适配。",
+      "supports": ["remote"],
+      "include": "^MeeTubeTV_.*_(armeabi-v7a|arm64-v8a|universal)\\.apk$"
+    },
+    {
+      "id": "jellybox", "repo": "avdept/JellyBoxPlayer", "name": "JellyBox", "category": "video",
+      "subtitle": "Jellyfin / Emby / Navidrome 音乐播放器",
+      "description": "连接自建的 Jellyfin、Emby 或 Navidrome 曲库，在电视上听歌；登录可以用手机扫码快速连接。",
+      "supports": ["remote"],
+      "include": "^jellybox-universal\\.apk$"
+    },
+    {
+      "id": "md3music", "repo": "zzyoxml/md3Music", "name": "MD3Music", "category": "video",
+      "subtitle": "第三方酷狗音乐客户端（电视版）",
+      "description": "基于酷狗概念版接口的第三方音乐播放器，这里装的是电视专用版。",
+      "supports": ["remote"],
+      "include": "-tv-(armeabi-v7a|arm64-v8a)\\.apk$"
+    },
+    {
+      "id": "chaichaiemby", "repo": "dh374374/ChaiChaiEmbyTV", "name": "柴柴 Emby", "category": "video",
+      "subtitle": "Emby 电视客户端",
+      "description": "为遥控器优化的 Emby 第三方电视客户端，连接自建的 Emby 服务器看片。目前是测试版；仓库只发布安装包，源码未公开。",
+      "supports": ["remote"],
+      "include": "-(armeabi-v7a|arm64-v8a|universal)\\.apk$"
+    },
+    {
+      "id": "oriontv", "repo": "orion-lib/OrionTV", "name": "OrionTV", "category": "video",
+      "subtitle": "TVBox 类影视聚合播放器",
+      "description": "用 React Native 写的电视影视播放器，需要配合自己部署的 MoonTV / LunaTV 类后端使用，本身不带资源。",
+      "supports": ["remote"],
+      "include": "^orionTV\\.[0-9.]+\\.apk$"
+    },
+    {
+      "id": "selenetv", "repo": "MoonTechLab/Selene-TV", "name": "Selene TV", "category": "video",
+      "subtitle": "MoonTV 后端的电视客户端",
+      "description": "以 MoonTV / Helios 为后端的影视聚合客户端，针对遥控器优化，需要自己部署后端。仓库只发布安装包，源码未公开。",
+      "supports": ["remote"],
+      "include": "-(armeabi-v7a|arm64-v8a)\\.apk$"
+    },
+    {
+      "id": "libretv", "repo": "KeyRotate/LibreTV-App", "name": "LibreTV", "category": "video",
+      "subtitle": "LibreTV 免部署客户端",
+      "description": "LibreTV 影视聚合搜索的跨平台客户端，直接安装就能用，不需要自己部署网页版。",
+      "supports": ["remote"],
+      "include": "-android-universal\\.apk$"
+    },
+    {
+      "id": "tvboxosc", "repo": "j4Uq/TVBoxOSC", "name": "TVBox", "category": "video",
+      "subtitle": "经典 TVBox 影视壳",
+      "description": "广泛流传的 TVBox 开源影视壳（q215613905 版），本身不带资源，需要填写接口地址后使用。仓库只发布安装包。",
+      "supports": ["remote"],
+      "include": "-java\\.apk$"
+    },
+    {
+      "id": "webhtv", "repo": "webhtv/webhtv", "name": "WebHomeTV", "category": "video",
+      "subtitle": "基于 FongMi 影视的增强版",
+      "description": "在 FongMi 影视的基础上二次开发，首页可用网页自定义，增加了网盘链接检测等功能。需要自行配置源。与 FongMi 影视包名相同，二者只能装一个。",
+      "supports": ["remote"],
+      "include": "^leanback-(armeabi_v7a|arm64_v8a)\\.apk$"
+    },
+    {
+      "id": "cloudstream", "repo": "recloudstream/cloudstream", "name": "CloudStream", "category": "video",
+      "subtitle": "插件式影视聚合播放器",
+      "description": "通过社区插件聚合各类影视站点，支持下载、字幕和电视遥控器操作。本身不带内容，需要自己添加插件仓库。",
+      "supports": ["remote"],
+      "include": "^[0-9.]+\\.apk$"
+    },
+    {
+      "id": "nuviotv", "repo": "NuvioMedia/NuvioTV", "name": "Nuvio TV", "category": "video",
+      "subtitle": "兼容 Stremio 插件的媒体中心",
+      "description": "把你添加的来源整理成带海报、评分、字幕和观看进度的片库，兼容 Stremio 插件。本身不带内容。",
+      "supports": ["remote"],
+      "include": "^app-full-(armeabi-v7a|arm64-v8a|universal)-release\\.apk$"
+    },
+    {
+      "id": "wuplay", "repo": "wuplayapp/wuplay-releases", "name": "WuPlay", "category": "video",
+      "subtitle": "为电视打造的 Stremio 替代品",
+      "description": "兼容 Stremio 插件的电视播放器，多设备同步观看进度，无需注册账号。目前是测试版；仓库只发布安装包，源码未公开。",
+      "supports": ["remote"],
+      "include": "^wuplay-androidtv\\.apk$"
+    },
+    {
+      "id": "arvio", "repo": "ProdigyV21/ARVIO", "name": "ARVIO", "category": "video",
+      "subtitle": "一体化媒体中心",
+      "description": "界面现代的一体化媒体中心，聚合多种来源浏览和播放。本身不带内容，需要自行配置。",
+      "supports": ["remote"],
+      "include": "-sideload-release\\.apk$"
+    },
+    {
+      "id": "anantplay", "repo": "AnantPlay/android", "name": "AnantPlay", "category": "video",
+      "subtitle": "把视频网站变成原生播放器",
+      "description": "电视优先的播放器：打开任意视频网站，用原生播放器播放，自带去广告，也支持 IPTV。不带任何来源，需要在设置里添加。",
+      "supports": ["remote"],
+      "include": "^AnantPlay-TV-v.*\\.apk$"
+    },
+    {
+      "id": "zangetsu", "repo": "Spyou/Zangetsu", "name": "Zangetsu", "category": "video",
+      "subtitle": "动漫、影视与漫画聚合",
+      "description": "开源的动漫、电影、剧集、漫画和轻小说聚合应用，这里装的是电视专用版。",
+      "supports": ["remote"],
+      "include": "-tv\\.apk$"
+    },
+    {
+      "id": "mydv", "repo": "mytv-android/myDV", "name": "myDV", "category": "video",
+      "skipShots": ["screenshots/tv.png"],
+      "subtitle": "抖音的电视客户端",
+      "description": "在电视上刷抖音的第三方客户端，适配遥控器；登录需要在设置里填写网页版 Cookie。与「我的电视」同一团队。",
+      "supports": ["remote"],
+      "include": "^myDV-.*\\.apk$"
+    },
+    {
+      "id": "hongguotv", "repo": "N3urda/hongguoTV", "name": "hongguoTV", "category": "video",
+      "subtitle": "开源的红果短剧电视客户端",
+      "description": "在电视上看红果短剧的第三方开源客户端，用 Kotlin 原生编写，体积小。",
+      "supports": ["remote"],
+      "include": "-android6\\.apk$"
+    },
+    {
+      "id": "hongguo", "repo": "aston314/hongguo-tv-releases", "name": "红果短剧 TV", "category": "video",
+      "subtitle": "红果短剧大屏客户端",
+      "description": "第三方红果短剧电视客户端，支持遥控器选集。仓库只发布安装包，源码未公开。",
+      "supports": ["remote"],
+      "include": "^hongguo-tv-[0-9.]+\\.apk$"
+    },
+    {
+      "id": "hgtv", "repo": "pan8664716/HGTV", "name": "HGTV", "category": "video",
+      "subtitle": "轻量短剧客户端",
+      "description": "适配电视、手机和平板的短剧客户端，安装包只有几 MB。仓库只发布安装包，源码未公开。",
+      "supports": ["remote"],
+      "include": "^HGTV_.*\\.apk$"
+    },
+    {
+      "id": "mzdkplayer", "repo": "mzhsy1/MzDKPlayer", "name": "MzDKPlayer", "category": "video",
+      "subtitle": "带弹幕的网盘与 NAS 播放器",
+      "description": "播放 NAS、SMB、WebDAV、NFS 里的视频，还能加载弹幕，支持杜比视界和 DTS 直通，中文界面。",
+      "supports": ["remote"],
+      "include": "^app-tv-(armeabi-v7a|arm64-v8a)-release\\.apk$"
+    },
+    {
+      "id": "massdroid", "repo": "sfortis/massdroid_native", "name": "MassDroid", "category": "video",
+      "subtitle": "Music Assistant 电视客户端",
+      "description": "在电视上浏览和播放 Music Assistant（Home Assistant 生态的音乐中心）里的音乐，需要自建 Music Assistant 服务。",
+      "supports": ["remote"],
+      "include": "^massdroid-v[0-9.]+_tv\\.apk$"
+    },
+    {
+      "id": "nori", "repo": "norifm/nori", "name": "nori", "category": "video",
+      "subtitle": "自建曲库的电视音乐播放器",
+      "description": "连接你自建的 Navidrome 或 Subsonic 曲库在电视上听歌，支持无缝播放、均衡器和逐字歌词；也可用插件接入 YouTube Music、SoundCloud（需能访问这些服务）。无需账号、不做统计。",
+      "supports": ["remote"],
+      "include": "^nori-music-[0-9.]+-(armeabi-v7a|arm64-v8a)\\.apk$"
+    },
+    {
+      "id": "enji", "repo": "MCDFsteve/Enji", "name": "Enji Music", "category": "video",
+      "banner": "tools/brand/apps/enji-banner.png",
+      "skipShots": ["apple-tv-"],
+      "subtitle": "第三方网易云音乐电视客户端",
+      "description": "非官方的网易云音乐客户端，电视上用遥控器操作、手机扫码登录。不登录也能看排行榜、听免费歌曲；有逐字歌词和私人漫游。会员歌曲和高音质仍需网易云会员。",
+      "supports": ["remote"],
+      "include": "^Enji-[0-9.]+-android-(armeabi-v7a|arm64-v8a)\\.apk$"
+    },
+    {
+      "id": "moonlight", "repo": "moonlight-stream/moonlight-android", "name": "Moonlight", "category": "game",
+      "subtitle": "把 PC 游戏串流到电视",
+      "description": "NVIDIA GameStream 与 Sunshine 的开源客户端。在电视上直接连回你的游戏电脑，用手柄玩完整的 PC 游戏库——画面在电脑上渲染，电视只负责解码。",
+      "supports": ["gamepad", "remote", "keyboard"],
+      "include": "nonRoot-release\\.apk$"
+    },
+    {
+      "id": "artemis", "repo": "ClassicOldSong/moonlight-android", "name": "Artemis", "category": "game",
+      "subtitle": "Moonlight 的增强分支",
+      "description": "Moonlight 的社区分支，加入了更多串流选项，适合与 Apollo 主机端搭配使用。",
+      "supports": ["gamepad", "remote", "keyboard"],
+      "include": "nonRoot_game.*\\.apk$"
+    },
+    {
+      "id": "lemuroid", "repo": "Swordfish90/Lemuroid", "name": "Lemuroid", "category": "game",
+      "subtitle": "开箱即用的复古游戏合集",
+      "description": "基于 Libretro 的多主机模拟器，支持 NES、SNES、GBA、PS1 等平台，界面为手柄和电视优化，开箱即用。",
+      "supports": ["gamepad", "remote"],
+      "include": "\\.apk$"
+    },
+    {
+      "id": "flycast", "repo": "flyinghead/flycast", "name": "Flycast", "category": "game",
+      "subtitle": "世嘉 Dreamcast 模拟器",
+      "description": "支持 Dreamcast、Naomi、Atomiswave 的多平台模拟器，可以提升渲染分辨率，接上手柄就能玩。",
+      "supports": ["gamepad"],
+      "include": "^flycast-[0-9.]+\\.apk$"
+    },
+    {
+      "id": "supertuxkart", "repo": "supertuxkart/stk-code", "name": "SuperTuxKart", "category": "game",
+      "subtitle": "开源 3D 卡丁车竞速",
+      "description": "以 Linux 吉祥物 Tux 为主角的开源 3D 卡丁车游戏，支持手柄，可以单人闯关，也能联网对战。安装包较大。",
+      "supports": ["gamepad"],
+      "include": "^SuperTuxKart-[0-9.]+\\.apk$"
+    },
+    {
+      "id": "azahar", "repo": "azahar-emu/azahar", "name": "Azahar", "category": "game",
+      "subtitle": "任天堂 3DS 模拟器",
+      "description": "基于 Citra 的开源 3DS 模拟器，需要 64 位设备和性能较好的芯片。",
+      "supports": ["gamepad"],
+      "include": "^azahar-android-vanilla-.*\\.apk$"
+    },
+    {
+      "id": "xstreaming", "repo": "Geocld/XStreaming", "name": "XStreaming", "category": "game",
+      "subtitle": "把 Xbox 主机串流到电视",
+      "description": "在电视上串流自家 Xbox 主机，接上手柄就能玩；需要微软账号，国内用不了 xCloud 云游戏，串流自己的主机不受影响。",
+      "supports": ["gamepad"],
+      "include": "^XStreaming-[0-9.]+\\.apk$"
+    },
+    {
+      "id": "pixelwheels", "repo": "agateau/pixelwheels", "name": "Pixel Wheels", "category": "game",
+      "subtitle": "像素风俯视角赛车",
+      "description": "复古像素风的俯视角赛车游戏，遥控器或手柄都能玩，还能和家人同屏比赛。",
+      "supports": ["gamepad", "remote"],
+      "include": "^pixelwheels-itchio-[0-9.]+\\.apk$"
+    },
+    {
+      "id": "nightjar", "repo": "RamazanKara/nightjar", "name": "Nightjar", "category": "game",
+      "subtitle": "低延迟的 PC 游戏串流",
+      "description": "兼容 Moonlight 协议的新一代串流客户端：把电脑上 Steam、Epic 等平台的游戏串流到电视，支持 HDR、环绕声和多手柄，界面为遥控器和手柄设计。需要电脑端运行 Sunshine 或 Apollo。",
+      "supports": ["gamepad", "remote", "keyboard"],
+      "include": "^nightjar-[0-9.]+\\.apk$"
+    },
+    {
+      "id": "localsend", "repo": "localsend/localsend", "name": "LocalSend", "category": "tool",
+      "subtitle": "局域网互传文件",
+      "description": "开源的跨平台「隔空投送」：手机、电脑和电视在同一局域网内直接互传文件，不需要联网，也不需要账号。",
+      "supports": ["remote"],
+      "include": "-android-(arm32v7|arm64v8)\\.apk$"
+    },
+    {
+      "id": "tvbro", "repo": "truefedex/tv-bro", "name": "TV Bro", "category": "tool",
+      "subtitle": "遥控器友好的浏览器",
+      "description": "为电视遥控器优化的网页浏览器，自带广告拦截，支持语音搜索。这里安装的是使用系统 WebView 的轻量版。",
+      "supports": ["remote", "voice"],
+      "include": "geckoExcluded\\.apk$"
+    },
+    {
+      "id": "leankeyboard", "repo": "yuliskov/LeanKeyboard", "name": "LeanKeyboard", "category": "tool",
+      "subtitle": "电视专用输入法",
+      "description": "为电视设计的屏幕键盘，用遥控器也能快速输入，支持多种语言。",
+      "supports": ["remote"],
+      "include": "\\.apk$"
+    },
+    {
+      "id": "matvt", "repo": "virresh/matvt", "name": "Mouse Toggle", "category": "tool",
+      "subtitle": "遥控器模拟鼠标",
+      "description": "用遥控器方向键控制一个鼠标指针，在没有适配遥控器的应用里也能点按和滚动。",
+      "supports": ["remote"],
+      "include": "\\.apk$"
+    },
+    {
+      "id": "flicky", "repo": "mlm-games/flicky", "name": "Flicky", "category": "tool",
+      "subtitle": "大屏 F-Droid 客户端",
+      "description": "适配电视和宽屏的 F-Droid 客户端，可以浏览和安装更多开源应用。",
+      "supports": ["remote"],
+      "include": "-(armeabi-v7a|arm64-v8a|universal)\\.apk$", "prerelease": true
+    },
+    {
+      "id": "materialfiles", "repo": "zhanghai/MaterialFiles", "name": "Material Files", "category": "tool",
+      "subtitle": "开源文件管理器",
+      "description": "简洁的开源文件管理器，支持 SMB、FTP、WebDAV 等网络共享，可以直接在电视上浏览 NAS。",
+      "supports": ["remote"],
+      "include": "^app-release-universal\\.apk$"
+    },
+    {
+      "id": "amaze", "repo": "TeamAmaze/AmazeFileManager", "name": "Amaze", "category": "tool",
+      "subtitle": "轻量文件管理器",
+      "description": "老牌开源文件管理器，支持压缩包、SMB 和 FTP，可以给盒子整理文件。",
+      "supports": ["remote"],
+      "include": "^app-fdroid-release\\.apk$"
+    },
+    {
+      "id": "ultimatefm", "repo": "Kilowatch/ultimate-file-manager-pro", "name": "Ultimate File Manager", "category": "tool",
+      "subtitle": "有电视专用版的文件管理器",
+      "description": "功能全面的开源文件管理器，这里装的是为遥控器设计的电视版。",
+      "supports": ["remote"],
+      "include": "^tv-foss-release\\.apk$"
+    },
+    {
+      "id": "miracast", "repo": "weekdayjast/MiracastReceiver", "name": "Miracast 投屏接收", "category": "tool",
+      "subtitle": "B 站、优酷、爱奇艺投屏",
+      "description": "让盒子接收手机投屏，支持哔哩哔哩、优酷、爱奇艺和 Emby。",
+      "supports": ["remote"],
+      "include": "-(armeabi-v7a|arm64-v8a|universal)\\.apk$"
+    },
+    {
+      "id": "tailscale", "repo": "tailscale/tailscale-android", "name": "Tailscale", "category": "tool",
+      "subtitle": "在外面也能连回家里的盒子",
+      "description": "Tailscale 官方客户端，把电视加入你的私人网络，在外面也能访问家里的 NAS 和媒体服务器。",
+      "supports": ["remote"],
+      "include": "^tailscale-android-universal-.*\\.apk$"
+    },
+    {
+      "id": "keymapper", "repo": "keymapperorg/KeyMapper", "name": "Key Mapper", "category": "tool",
+      "subtitle": "重新定义遥控器按键",
+      "description": "把遥控器上用不到的按键改成打开应用、调音量或其他操作，长按、双击都能单独设置。",
+      "supports": ["remote"],
+      "include": "-foss\\.apk$"
+    },
+    {
+      "id": "apkanalyzer", "repo": "MartinStyk/apk-analyzer", "name": "APK Analyzer", "category": "tool",
+      "subtitle": "查看已装应用的详细信息",
+      "description": "查看电视上每个应用的权限、版本、签名和组件，这里装的是电视版。",
+      "supports": ["remote"],
+      "include": "^apk-analyzer-tv-.*\\.apk$"
+    },
+    {
+      "id": "studyontv", "repo": "chadyi/StudyOnTV", "name": "题了个题 TV", "category": "tool",
+      "skipShots": ["legacy-settings"],
+      "subtitle": "答题解锁看电视时间",
+      "description": "孩子在电视上答对题才能解锁观看时间。完全在电视本地运行，家长扫码就能在局域网里管理题目。",
+      "supports": ["remote"],
+      "include": "^StudyOnTV-Android-TV-v.*\\.apk$"
+    },
+    {
+      "id": "castbay", "repo": "weenas/castbay", "name": "CastBay", "category": "tool",
+      "subtitle": "AirPlay 与 DLNA 投屏接收",
+      "description": "把电视变成投屏接收器：iPhone 可以镜像屏幕，手机视频 App 可以一键投屏，放音乐还带歌词。",
+      "supports": ["remote"],
+      "include": "^CastBay-[0-9.]+\\.apk$"
+    },
+    {
+      "id": "pohw", "repo": "jagerzhang/PoHW", "name": "PoHW", "category": "tool",
+      "subtitle": "答对题目才能继续看电视",
+      "description": "给孩子的电视防沉迷：到点弹出一道小学语数外题，答对才能接着看。内置近一万道题，默认完全离线，家长用密码管理。",
+      "supports": ["remote"],
+      "include": "^PoHW-v[0-9.]+\\.apk$"
+    },
+    {
+      "id": "casthub", "repo": "subeichen1/casthub", "name": "CastHub", "category": "tool",
+      "subtitle": "电脑视频原画质投到电视",
+      "description": "在电脑上装 CastHub，就能把本地视频按原画质一键投到电视上播放；这里装的是电视接收端。",
+      "supports": ["remote"],
+      "include": "^CastHub-TV\\.apk$"
+    },
+    {
+      "id": "gentv", "repo": "Elaine-Lynn/GenTV", "name": "GenTV", "category": "launcher",
+      "banner": "tools/brand/apps/gentv-banner.png",
+      "skipShots": ["project-cover"],
+      "subtitle": "没有广告的电视桌面，手机就能装",
+      "description": "免费开源的安卓电视桌面，去掉开机广告和推荐位。配套手机应用可以给电视装应用、清理预装软件和当遥控器，还带儿童观看管控。",
+      "supports": ["remote"],
+      "include": "^gentv-tv-v[0-9.]+-code[0-9]+\\.apk$"
+    },
+    {
+      "id": "aerialtv", "repo": "pengchujin/aerial-tv", "name": "Aerial", "category": "launcher",
+      "subtitle": "给国产电视一块干净桌面",
+      "description": "参照 tvOS 设计的开源电视桌面，没有广告，开机自动接管，适配小米、TCL 等国产电视。",
+      "supports": ["remote"],
+      "include": "^aerial-standard\\.apk$"
+    },
+    {
+      "id": "halotv", "repo": "Null9797/halo-tv", "name": "HaloTV", "category": "launcher",
+      "subtitle": "基于 Aerial 的电视桌面",
+      "description": "在 Aerial 基础上二次开发的桌面，增加了快捷方式、一键换壁纸和带定时休息的儿童模式。",
+      "supports": ["remote"],
+      "include": "-standard\\.apk$"
+    },
+    {
+      "id": "freemytv", "repo": "simbasjungles/free-my-tv", "name": "Free My TV", "category": "launcher",
+      "subtitle": "快速、无广告的主屏幕",
+      "description": "替换电视自带的广告桌面，换成快速干净的主屏幕，一键就能恢复原样。",
+      "supports": ["remote"],
+      "include": "^FreeMyTV\\.apk$"
+    },
+    {
+      "id": "couchtv", "repo": "Seagey/couch-tv", "name": "Couch TV", "category": "launcher",
+      "subtitle": "更快更好看的电视主屏",
+      "description": "自定义程度很高的电视主屏幕，速度更快，并去掉厂商的跟踪组件。",
+      "supports": ["remote"],
+      "include": "^couch-tv-home\\.apk$"
+    },
+    {
+      "id": "tigris", "repo": "lesnolie/Tigris", "name": "Tigris", "category": "launcher",
+      "skipShots": ["docs/screenshots/film.jpg"],
+      "subtitle": "仿 tvOS 的玻璃质感桌面",
+      "description": "模仿 tvOS 的电视桌面：玻璃质感的程序坞、顶部推荐栏、控制中心和照片屏保。",
+      "supports": ["remote"],
+      "include": "^Tigris-v.*\\.apk$"
+    },
+    {
+      "id": "ltvlauncher", "repo": "leanbitlab-org/LtvLauncher", "name": "LTvLauncher", "category": "launcher",
+      "subtitle": "简洁的开源桌面",
+      "description": "基于 FLauncher 改进的简洁桌面，带流量统计小组件和适合 OLED 的屏保。",
+      "supports": ["remote"],
+      "include": "-(armeabi-v7a|arm64-v8a)-release\\.apk$"
+    },
+    {
+      "id": "monet", "repo": "Klevico/Monet-Launcher", "name": "Monet", "category": "launcher",
+      "subtitle": "随壁纸变色的桌面",
+      "description": "界面颜色会跟随壁纸变化的电视桌面。仓库只发布安装包，源码未公开。",
+      "supports": ["remote"],
+      "include": "^monet-[0-9.]+\\.apk$"
+    },
+    {
+      "id": "at4k", "repo": "avadhesh18/at4k", "name": "AT4K Launcher", "category": "launcher",
+      "subtitle": "简洁的第三方桌面",
+      "description": "简洁的第三方电视桌面。仓库只发布安装包，源码未公开。",
+      "supports": ["remote"],
+      "include": "^app-release\\.apk$"
+    },
+    {
+      "id": "marcotv", "repo": "Pilipala9919/MarcoTV", "name": "MarcoTV", "category": "launcher",
+      "subtitle": "可自定义卡片的电视桌面",
+      "description": "免费开源的电视桌面，首页卡片可以自己排，还自带时钟屏保。",
+      "supports": ["remote"],
+      "include": "^MarcoTV-[0-9.]+\\.apk$"
+    },
+    {
+      "id": "glasstv", "repo": "jichun29/glasstv", "name": "GlassTV", "category": "launcher",
+      "subtitle": "玻璃质感的无广告桌面",
+      "description": "干净无广告的玻璃风电视桌面，带壁纸和翻页时钟屏保。",
+      "supports": ["remote"],
+      "include": "^GlassTV-Launcher-universal\\.apk$"
+    },
+    {
+      "id": "growquiz", "repo": "1zzzzzlll/GrowQuizLauncher", "name": "宝贝成长桌面", "category": "launcher",
+      "subtitle": "到点出题的儿童学习桌面",
+      "description": "给孩子用的电视桌面：按家长设定的间隔全屏出题，答对才回到动画片。内置 3 万多道离线题，家长用手机打开局域网管理台调年龄、间隔和休息时长。会接管桌面，适合有孩子的家庭。",
+      "supports": ["remote"],
+      "include": "^GrowQuiz-v[0-9.]+\\.apk$"
+    },
+    {
+      "id": "aerialviews", "repo": "theothernt/AerialViews", "name": "Aerial Views", "category": "screensaver",
+      "subtitle": "航拍视频屏保",
+      "description": "受 Apple TV 启发的屏保，播放 4K 航拍视频，也可以放你自己的视频和照片。",
+      "supports": ["remote"],
+      "include": "\\.apk$"
+    },
+    {
+      "id": "fsclock", "repo": "schorschii/FsClock-Android", "name": "FsClock", "category": "screensaver",
+      "subtitle": "全屏时钟屏保",
+      "description": "让电视待机时显示一块大大的数字或指针时钟，可以设成系统屏保。",
+      "supports": ["remote"],
+      "include": "^fsclock\\.apk$"
+    },
+    {
+      "id": "leancast", "repo": "addozhang/leancast", "name": "LeanCast", "category": "tool",
+      "subtitle": "极简无广告的投屏接收",
+      "description": "把电视变成 DLNA 投屏接收器：在哔哩哔哩、爱奇艺、腾讯视频、优酷等 App 里点投屏，即可全屏硬解播放，遥控器能快进、调倍速。没有广告、不用账号，安卓 5 的老盒子也能装。",
+      "supports": ["remote"],
+      "include": "^LeanCast-[0-9.]+\\.apk$"
+    },
+    {
+      "id": "luma", "repo": "0xProbabillity/luma-tv", "name": "Luma", "category": "launcher",
+      "banner": "tools/brand/apps/luma-banner.png",
+      "shots": ["docs/home.jpg", "docs/widgets.jpg", "docs/scenes.jpg", "docs/inputs.jpg", "docs/christmas.jpg"],
+      "subtitle": "安静的 tvOS 风格电视桌面",
+      "description": "仿 tvOS 的第三方电视桌面：常用应用大卡片、动态壁纸随日夜变换，顶部可翻看继续观看、天气和正在播放。没有广告、推荐位和统计，不需要账号。",
+      "supports": ["remote"],
+      "include": "^luma-tv\\.apk$"
+    },
+    {
+      "id": "plume", "repo": "aradhyas8/Plume_Launcher", "name": "Plume", "category": "launcher",
+      "shots": ["docs/home-dunes-dark-frosted.png", "docs/home-whale-light-frosted.png", "docs/home-moonlit-dark-clear.png", "docs/readme/live-home.jpg", "docs/readme/library.jpg"],
+      "subtitle": "轻巧的玻璃质感电视桌面",
+      "description": "第三方电视桌面，只放常用应用和继续观看：没有广告、推荐位和账号。玻璃质感卡片，可用航拍动态壁纸、每日图片或 U 盘照片当背景，还能重映射遥控器按键。安装包不到 1 MB，需要安卓 8 及以上。",
+      "supports": ["remote"],
+      "include": "^Plume-[0-9.]+\\.apk$"
+    },
+    {
+      "id": "hyperion", "repo": "evanwhitt/hyperion-android-reborn", "name": "Hyperion Android Reborn", "category": "tool",
+      "subtitle": "让灯带跟着画面变色",
+      "description": "把电视画面实时发给 Hyperion / HyperHDR，让电视背后的 LED 灯带跟着画面变色，做出氛围灯效果。可扫描局域网自动找到服务器、开机自启。需要先搭好 Hyperion 或 HyperHDR 灯带；有版权保护的画面采不到。",
+      "supports": ["remote"],
+      "include": "^app-release\\.apk$"
+    },
+    {
+      "id": "tvbluetooth", "repo": "saihgupr/AndroidTVBluetooth", "name": "AndroidTV Bluetooth", "category": "tool",
+      "banner": "tools/brand/apps/tvbluetooth-banner.png",
+      "subtitle": "一键连上蓝牙耳机",
+      "description": "把已配对的蓝牙耳机、音箱列成卡片，遥控器点一下就连接或断开。可设默认设备打开即连、显示电量、连上后自动调到合适音量，索尼耳机还能切换降噪。适合夜里戴耳机看电视。",
+      "supports": ["remote"],
+      "include": "^AndroidTVBluetooth\\.apk$"
+    },
+    {
+      "id": "aves", "repo": "deckerst/aves", "name": "Aves", "category": "video",
+      "subtitle": "看本地照片和视频的相册",
+      "description": "开源的本地相册：插上 U 盘或移动硬盘，用遥控器按相册、日期、标签翻看照片和视频，动态照片、全景图等格式也能打开，还可以设成幻灯片屏保。没有广告，不需要账号。",
+      "supports": ["remote"],
+      "include": "^app-izzy-(armeabi-v7a|arm64-v8a)-release\\.apk$"
+    },
+    {
+      "id": "cpuinfo", "repo": "kamgurgul/cpu-info", "name": "CPU Info", "category": "tool",
+      "subtitle": "查看电视盒子的硬件配置",
+      "description": "把电视或盒子的配置列得清清楚楚：处理器型号与各核心频率、内存和存储占用、屏幕分辨率、系统版本、温度与传感器。新买的盒子想核对参数，或者排查卡顿时用得上。",
+      "supports": ["remote"],
+      "include": "^androidApp-release\\.apk$"
+    },
+    {
+      "id": "sdmaid", "repo": "d4rken-org/sdmaid-se", "name": "SD Maid SE", "category": "tool",
+      "subtitle": "清理盒子里的垃圾文件",
+      "description": "找出已卸载应用留下的残余文件、各应用的缓存、重复文件和大文件，一键清理，给存储小的电视盒子腾出空间。部分深度清理功能需要 Root 或 Shizuku。",
+      "supports": ["remote"],
+      "include": "FOSS-RELEASE\\.apk$"
+    }
+  ],
+  "featured": [
+    {"app": "gentv", "eyebrow": "本周焦点 · 电视桌面", "headline": "开机直达你的应用，没有广告和推荐位。", "hero": "hero/gentv.jpg"},
+    {"app": "znds_2324", "eyebrow": "装机必备 · 院线视听", "headline": "《太平年》《兰香如故》热播，杜比视界与 4K 臻彩大片客厅直享。", "hero": "hero/znds_2324.jpg"},
+    {"app": "znds_1220", "eyebrow": "热播精选 · 迷雾剧场", "headline": "《小城良方》《罚罪2》《逐玉》独播热映，高分悬疑与大剧同步追。", "hero": "hero/znds_1220.jpg"},
+    {"app": "znds_7098", "eyebrow": "大屏精选 · 私人影院", "headline": "院线热片、精选动漫与口碑好剧一屏直达，清爽流畅的客厅观影体验。", "hero": "hero/znds_7098.jpg"},
+    {"app": "znds_1613", "eyebrow": "王牌综艺 · 燃炸现场", "headline": "《歌手2026》《乘风2026》《玉茗茶骨》全网热播，客厅直击音综现场。", "hero": "hero/znds_1613.jpg"},
+    {"app": "znds_1420", "eyebrow": "帧享 4K · 破万热播", "headline": "《九门》独播热映，支持帧享 4K 超高清与经典港剧片库随心重温。", "hero": "hero/znds_1420.jpg"},
+    {"app": "znds_6289", "eyebrow": "二次元 · 4K 番剧大屏", "headline": "热门新番、高分国创与精品纪录片 4K 呈现，把二次元世界搬进客厅。", "hero": "hero/znds_6289.jpg"},
+    {"app": "znds_7496", "eyebrow": "客厅听歌 · 臻品 Hi-Fi", "headline": "高品质蝰蛇音效与沉浸式歌词屏保，打开电视秒变客厅黑胶音乐厅。", "hero": "hero/znds_7496.jpg"}
+  ],
+  "picks": ["znds_8338", "znds_395", "znds_9045", "znds_7921", "znds_7754", "znds_7493", "znds_5692", "znds_7680", "znds_6751", "znds_7690"],
+  "collections": [
+    {"id": "gameroom", "title": "客厅变游戏厅", "subtitle": "串流、模拟器，接上手柄就能玩", "colors": ["#2B3F8C", "#5B7BE0"], "apps": ["moonlight", "artemis", "lemuroid", "flycast", "supertuxkart", "azahar", "xstreaming", "pixelwheels", "nightjar"]},
+    {"id": "noads", "title": "告别片头广告", "subtitle": "YouTube、B 站的清爽大屏客户端", "colors": ["#B0213A", "#F06A7E"], "apps": ["smarttube", "bbll", "bv", "meetubetv", "tizentube", "tubehaus", "flow"]},
+    {"id": "hometheater", "title": "自建家庭影院", "subtitle": "Jellyfin 全家桶与本地播放器", "colors": ["#0E7C74", "#7A5BC4"], "apps": ["jellyfin", "wholphin", "streamyfin", "nova", "ghosten", "moonfin", "litefin", "chaichaiemby", "jellybox", "immichtv", "mzdkplayer", "aves"]},
+    {"id": "toolbox", "title": "电视工具箱", "subtitle": "传文件、上网、打字，一次装齐", "colors": ["#C26A12", "#F2B04A"], "apps": ["localsend", "tvbro", "leankeyboard", "matvt", "flicky", "materialfiles", "miracast", "tailscale", "castbay", "casthub", "leancast", "tvbluetooth"]},
+    {"id": "aggregator", "title": "影视聚合", "subtitle": "自带壳、自己配源的影视播放器", "colors": ["#5A2A82", "#B07AE0"], "apps": ["tvboxosc", "webhtv", "oriontv", "selenetv", "libretv", "cloudstream", "nuviotv", "wuplay"]},
+    {"id": "shortdrama", "title": "躺着刷短剧", "subtitle": "红果短剧搬上大屏", "colors": ["#B23A1E", "#F2925A"], "apps": ["hongguotv", "hongguo", "hgtv"]},
+    {"id": "launchers", "title": "换一块干净桌面", "subtitle": "告别开机广告的第三方桌面", "colors": ["#1F5E8C", "#6FB6E8"], "apps": ["gentv", "aerialtv", "halotv", "freemytv", "couchtv", "tigris", "ltvlauncher", "marcotv", "glasstv", "growquiz"]},
+    {"id": "music", "title": "客厅听歌", "subtitle": "自建曲库和在线音乐，搬上大屏", "colors": ["#1D6B45", "#5CCB8E"], "apps": ["nori", "jellybox", "massdroid", "flow", "md3music", "enji"]}
+  ]
+}

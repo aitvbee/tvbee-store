@@ -1,0 +1,15 @@
+{"sig":"MEYCIQDpNwOwPv/uQGfFadU44PZyvKK3bOhtX2TrhDsVr51hKQIhAJti7DB/seawBo4jOhmUfyRl0Cwgitrh9U8vXXoXao1/",
+ "tag": "v1.3.0",
+ "name": "TVBee 商店 v1.3.0",
+ "publishedAt": "2026-12-04T09:03:19Z",
+ "url": "https://github.com/aitvbee/tvbee-store/releases/tag/v1.3.0",
+ "body": "## TVBee 商店 v1.3.0\n\n- 专为 Android TV 打造的大屏应用商店，全面升级暖纸大屏界面与丝滑遥控器焦点体验\n- 支持远程签名目录热更新、社区星选开源专区与全站装机热榜\n- 一键安装与自动更新，按 SHA-256 逐字节校验安装包完整性\n\n**下载**：[国内加速](https://ghfast.top/https://github.com/aitvbee/tvbee-store/releases/latest/download/xingxuan-tv.apk) · [GitHub](https://github.com/aitvbee/tvbee-store/releases/latest/download/xingxuan-tv.apk)\n\n第一次安装请看 [安装说明](https://github.com/aitvbee/tvbee-store#安装)。需要 Android 8.0 及以上的电视或盒子。\n",
+ "assets": [
+  {
+   "name": "xingxuan-tv.apk",
+   "size": 5598535,
+   "sha256": "79052fdf8a51a7218dafaaed28c1635113a4382e3c603ca4163beeed7821a7e4",
+   "url": "https://github.com/aitvbee/tvbee-store/releases/download/v1.3.0/xingxuan-tv.apk"
+  }
+ ]
+}

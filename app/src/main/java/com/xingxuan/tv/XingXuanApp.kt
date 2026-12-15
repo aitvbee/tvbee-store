@@ -1,0 +1,81 @@
+package com.xingxuan.tv
+
+import android.app.ActivityManager
+import android.app.Application
+import coil3.ImageLoader
+import coil3.PlatformContext
+import coil3.SingletonImageLoader
+import coil3.disk.DiskCache
+import coil3.disk.directory
+import coil3.memory.MemoryCache
+import coil3.network.okhttp.OkHttpNetworkFetcherFactory
+import coil3.request.allowRgb565
+import coil3.request.crossfade
+import com.xingxuan.tv.data.Analytics
+import com.xingxuan.tv.data.CatalogRepository
+import com.xingxuan.tv.data.SelfUpdater
+import com.xingxuan.tv.data.StoreStatsRepository
+import com.xingxuan.tv.ghcp.HomeLink
+import com.xingxuan.tv.install.InstallManager
+import com.xingxuan.tv.ui.Perf
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import okhttp3.Cache
+import okhttp3.OkHttpClient
+import java.io.File
+import java.util.concurrent.TimeUnit
+
+class XingXuanApp : Application(), SingletonImageLoader.Factory {
+    override fun onCreate() {
+        super.onCreate()
+        val am = getSystemService(ActivityManager::class.java)
+        val mem = ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
+        // 512 MB–1 GB boxes (and anything the system flags as low-RAM) get the light rendering path.
+        Perf.lite = am.isLowRamDevice || mem.totalMem < 1_400L * 1024 * 1024 || am.memoryClass <= 96
+        // 友盟+ requires pre-init in Application.onCreate; it collects nothing until the user agrees.
+        analytics.preInit()
+        analytics.bindTransport(apiHttp, scope)
+    }
+
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    /** Page to open next for a card picked on the GenTV home; Root consumes it. */
+    val openLink = MutableStateFlow<HomeLink?>(null)
+
+    private val baseHttp: OkHttpClient by lazy {
+        OkHttpClient.Builder()
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(60, TimeUnit.SECONDS)
+            .addInterceptor { chain ->
+                chain.proceed(chain.request().newBuilder().header("User-Agent", "XingXuanTV/${BuildConfig.VERSION_NAME}").build())
+            }
+            .build()
+    }
+
+    /** API calls: HTTP cache on, so GitHub answers repeat calls with 304s. */
+    val apiHttp: OkHttpClient by lazy { baseHttp.newBuilder().cache(Cache(File(cacheDir, "http"), 16L * 1024 * 1024)).build() }
+
+    /** APK downloads: no cache, long reads. */
+    val downloadHttp: OkHttpClient by lazy { baseHttp.newBuilder().readTimeout(120, TimeUnit.SECONDS).build() }
+
+    val catalog: CatalogRepository by lazy { CatalogRepository(this, apiHttp) }
+    val self: SelfUpdater by lazy { SelfUpdater(this, apiHttp) }
+    val stats: StoreStatsRepository by lazy { StoreStatsRepository(this, apiHttp) }
+    val analytics: Analytics by lazy { Analytics(this) }
+    val installs: InstallManager by lazy {
+        InstallManager(this, downloadHttp, catalog, scope, self.entry, analytics, onDownloadDone = { stats.recordLocalDownload(it) })
+    }
+
+    override fun newImageLoader(context: PlatformContext): ImageLoader =
+        ImageLoader.Builder(context)
+            .components { add(OkHttpNetworkFetcherFactory(callFactory = { baseHttp })) }
+            .memoryCache { MemoryCache.Builder().maxSizePercent(context, if (Perf.lite) 0.12 else 0.2).build() }
+            .diskCache { DiskCache.Builder().directory(File(cacheDir, "images")).maxSizeBytes(if (Perf.lite) 32L * 1024 * 1024 else 64L * 1024 * 1024).build() }
+            // Cross-fades redraw the image every frame for a while; skip them on weak boxes.
+            .crossfade(if (Perf.lite) 0 else 180)
+            // Opaque JPEG tiles/screenshots look the same in 16-bit and take half the memory.
+            .allowRgb565(Perf.lite)
+            .build()
+}
