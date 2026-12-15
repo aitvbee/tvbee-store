@@ -17,8 +17,8 @@ android {
         minSdk = 26          // 可变字体（Geist）需要 Android 8.0+
         targetSdk = 35
         // tools/release.sh bumps these; a GitHub Release tagged v<versionName> is what installed copies update to.
-        versionCode = 6
-        versionName = "1.3.0"
+        versionCode = 7
+        versionName = "1.4.0"
         // TV boxes are ARM; the 友盟 SDK would otherwise add x86 / x86_64 native libraries too.
         ndk { abiFilters += listOf("armeabi-v7a", "arm64-v8a") }
         // 友盟+ U-App: analytics.properties, not committed. Without it the build collects nothing.
