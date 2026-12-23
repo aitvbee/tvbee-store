@@ -24,3 +24,6 @@
     public static ** valueOf(java.lang.String);
 }
 -keep public class com.xingxuan.tv.R$* { public static final int *; }
+
+# Keep Compose SavedState Parcelable holder class name stable across releases.
+-keep class androidx.compose.ui.platform.ParcelableMapHolder { *; }

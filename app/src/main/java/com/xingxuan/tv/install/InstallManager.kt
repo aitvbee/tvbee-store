@@ -1,5 +1,6 @@
 package com.xingxuan.tv.install
 
+import android.content.ActivityNotFoundException
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -13,7 +14,6 @@ import android.os.Build
 import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
-import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import com.xingxuan.tv.data.Abi
 import com.xingxuan.tv.data.ApkAsset
@@ -89,14 +89,14 @@ class InstallManager(
             addAction(Intent.ACTION_PACKAGE_REPLACED)
             addDataScheme("package")
         }
-        ContextCompat.registerReceiver(context, object : BroadcastReceiver() {
+        registerLocalReceiver(object : BroadcastReceiver() {
             override fun onReceive(c: Context, i: Intent) = refreshAll()
-        }, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        }, filter)
         scope.launch { catalog.catalog.collect { refreshAll() } }
         scope.launch { self.collect { refreshAll() } }
         // Session results come back through a receiver registered at runtime: some TV ROMs (Dangbei)
         // drop broadcasts aimed at manifest-declared receivers ("skip broadcast").
-        ContextCompat.registerReceiver(context, object : BroadcastReceiver() {
+        registerLocalReceiver(object : BroadcastReceiver() {
             override fun onReceive(c: Context, i: Intent) {
                 val app = i.getStringExtra(EXTRA_APP_ID) ?: return
                 @Suppress("DEPRECATION")
@@ -105,7 +105,21 @@ class InstallManager(
                     i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE), i.getParcelableExtra(Intent.EXTRA_INTENT),
                 )
             }
-        }, IntentFilter(ACTION_INSTALL_RESULT), ContextCompat.RECEIVER_NOT_EXPORTED)
+        }, IntentFilter(ACTION_INSTALL_RESULT))
+    }
+
+    /**
+     * Avoid ContextCompat.registerReceiver(..., RECEIVER_NOT_EXPORTED) on API < 33: it enforces
+     * `${packageName}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` via PermissionChecker, which fails
+     * with a fatal RuntimeException on some rooted / customized Android 9 TV boxes.
+     */
+    private fun registerLocalReceiver(receiver: BroadcastReceiver, filter: IntentFilter) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            context.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            @Suppress("UnspecifiedRegisterReceiverFlag")
+            context.registerReceiver(receiver, filter)
+        }
     }
 
     // ---------------------------------------------------------------- package names & versions
@@ -175,20 +189,43 @@ class InstallManager(
     }
 
     /**
-     * The per-app "install unknown apps" page. Some TV ROMs (e.g. Dangbei) drop it but keep Android TV's
-     * "Security & restrictions › Unknown sources" list, so fall back to that, then to Settings.
+     * The per-app "install unknown apps" page. Some TV ROMs (e.g. Dangbei) drop it, while others
+     * (e.g. Honor / Epson) expose a non-exported or signature-protected target that throws
+     * SecurityException on launch, so keep the ordered fallback chain for runtime launch attempts.
      */
+    private fun unknownSourcesCandidates(): List<Intent> = listOf(
+        Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}")),
+        Intent(Settings.ACTION_SECURITY_SETTINGS),
+        Intent(Settings.ACTION_SETTINGS),
+    ).map { it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+
+    private fun canLaunchDirectly(intent: Intent): Boolean {
+        val info = pm.resolveActivity(intent, 0)?.activityInfo ?: return false
+        return info.exported && info.permission == null
+    }
+
     fun unknownSourcesIntent(): Intent {
-        val candidates = listOf(
-            Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}")),
-            Intent(Settings.ACTION_SECURITY_SETTINGS),
-            Intent(Settings.ACTION_SETTINGS),
-        )
-        return (candidates.firstOrNull { it.resolveActivity(pm) != null } ?: candidates.last()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val candidates = unknownSourcesCandidates()
+        return candidates.firstOrNull { canLaunchDirectly(it) }
+            ?: candidates.firstOrNull { it.resolveActivity(pm) != null }
+            ?: candidates.last()
+    }
+
+    /** Try the per-app permission page first, falling back to Security / Settings on SecurityException. */
+    fun openUnknownSources(host: Context): Boolean {
+        for (intent in unknownSourcesCandidates()) {
+            try {
+                host.startActivity(intent)
+                return true
+            } catch (_: ActivityNotFoundException) {
+            } catch (_: SecurityException) {
+            }
+        }
+        return false
     }
 
     val unknownSourcesIsDirect: Boolean
-        get() = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}")).resolveActivity(pm) != null
+        get() = canLaunchDirectly(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}")))
 
     fun cancel(app: AppEntry) {
         jobs.remove(app.id)?.cancel()

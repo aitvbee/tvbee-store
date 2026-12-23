@@ -234,7 +234,13 @@ fun Root(app: XingXuanApp, initialSplash: Boolean = false) {
     val focusPage: (Tab) -> Boolean = { t -> entryFocus.getValue(t).tryFocus() || contentFocus.getValue(t).tryFocus() }
 
     val start: (Intent) -> Unit = { i ->
-        try { context.startActivity(i) } catch (_: ActivityNotFoundException) { toast = "这台设备上无法打开" }
+        try {
+            context.startActivity(i)
+        } catch (_: ActivityNotFoundException) {
+            toast = "这台设备上无法打开"
+        } catch (_: SecurityException) {
+            toast = "这台设备上无法打开"
+        }
     }
     val prefetchJob = remember { arrayOfNulls<Job>(1) }
     val nav = remember {
@@ -615,10 +621,15 @@ fun Root(app: XingXuanApp, initialSplash: Boolean = false) {
         menuFor?.let { a -> AppMenu(a, states[a.id], onDismiss = { menuFor = null }) }
         qr?.let { (title, url) -> QrDialog(title, url) { qr = null } }
         if (updateOpen) selfUpdate?.let { s -> UpdateDialog(s, states[s.id]) { updateOpen = false } }
-        permissionIntent?.let { intent ->
+        permissionIntent?.let {
             PermissionDialog(
                 direct = app.installs.unknownSourcesIsDirect,
-                onGo = { permissionIntent = null; try { context.startActivity(intent) } catch (_: ActivityNotFoundException) { toast = "请在系统设置中允许「TVBee市场」安装未知来源应用" } },
+                onGo = {
+                    permissionIntent = null
+                    if (!app.installs.openUnknownSources(context)) {
+                        toast = "请在系统设置中允许「TVBee市场」安装未知来源应用"
+                    }
+                },
                 onDismiss = { permissionIntent = null },
             )
         }

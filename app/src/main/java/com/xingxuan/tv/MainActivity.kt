@@ -14,15 +14,19 @@ import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
+        // Drop savedInstanceState before ComponentActivity restores SavedStateRegistry:
+        // we hold no rememberSaveable UI state, and cross-version / Android 9 restores of Compose's
+        // obfuscated ParcelableMapHolder throw BadParcelableException (ClassNotFoundException).
+        val restoring = savedInstanceState != null
+        super.onCreate(null)
         val app = application as XingXuanApp
         // Test switch: `am start -n com.xingxuan.tv/.MainActivity --ez lite true` forces the low-end path.
         if (intent.getBooleanExtra("lite", false)) Perf.lite = true
-        if (savedInstanceState == null) {
+        if (!restoring) {
             takeDeepLink(intent)
             app.analytics.event("app_open", mapOf("source" to if (app.openLink.value != null) "gentv" else "launcher"))
         }
-        val showSplash = savedInstanceState == null && app.openLink.value == null && !intent.getBooleanExtra("skipSplash", false)
+        val showSplash = !restoring && app.openLink.value == null && !intent.getBooleanExtra("skipSplash", false)
         setContent { DesignScale { Root(app, initialSplash = showSplash) } }
         // Compose paints its own full-screen background; drop the window's so each frame fills the screen once, not twice.
         window.setBackgroundDrawable(null)
