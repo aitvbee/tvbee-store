@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  GenTV GHCP 1 可选默认宫格（com.gentv.tv.home.DEFAULT_GRID）。
+  在扩展服务冷启动完成前、服务无响应或快照到期时，由 GenTV 立即渲染为可操作的静态宫格。
+  所有图片均为本包打包的静态位图，所有条目均为公开稳定入口。
+-->
+<grid title="@string/ghcp_default_title">
+    <item
+        id="topic-hometheater"
+        title="@string/ghcp_lead_title"
+        subtitle="@string/ghcp_lead_subtitle"
+        image="@drawable/ghcp_default_lead"
+        actionId="topic:hometheater" />
+
+    <item
+        id="tab-charts"
+        title="@string/ghcp_pick_charts_title"
+        subtitle="@string/ghcp_pick_charts_subtitle"
+        image="@drawable/ghcp_default_pick_charts"
+        showCaption="true"
+        actionId="tab:charts" />
+
+    <item
+        id="tab-github"
+        title="@string/ghcp_pick_github_title"
+        subtitle="@string/ghcp_pick_github_subtitle"
+        image="@drawable/ghcp_default_pick_github"
+        showCaption="true"
+        actionId="tab:github" />
+
+    <item
+        id="tab-search"
+        group="@string/ghcp_group_quick"
+        title="@string/ghcp_row_search_title"
+        subtitle="@string/ghcp_row_search_subtitle"
+        image="@drawable/ghcp_default_row_search"
+        imageAsBackground="true"
+        actionId="tab:search" />
+
+    <item
+        id="route-installed"
+        group="@string/ghcp_group_quick"
+        title="@string/ghcp_row_installed_title"
+        subtitle="@string/ghcp_row_installed_subtitle"
+        image="@drawable/ghcp_default_row_installed"
+        imageAsBackground="true"
+        actionId="installed" />
+
+    <item
+        id="topic-noads"
+        group="@string/ghcp_group_quick"
+        title="@string/ghcp_row_noads_title"
+        subtitle="@string/ghcp_row_noads_subtitle"
+        image="@drawable/ghcp_default_row_noads"
+        imageAsBackground="true"
+        actionId="topic:noads" />
+
+    <item
+        id="cat-video"
+        group="@string/ghcp_group_explore"
+        title="@string/ghcp_row_video_title"
+        subtitle="@string/ghcp_row_video_subtitle"
+        image="@drawable/ghcp_default_row_video"
+        imageAsBackground="true"
+        actionId="tab:video" />
+
+    <item
+        id="cat-game"
+        group="@string/ghcp_group_explore"
+        title="@string/ghcp_row_game_title"
+        subtitle="@string/ghcp_row_game_subtitle"
+        image="@drawable/ghcp_default_row_game"
+        imageAsBackground="true"
+        actionId="tab:games" />
+
+    <item
+        id="cat-tool"
+        group="@string/ghcp_group_explore"
+        title="@string/ghcp_row_tool_title"
+        subtitle="@string/ghcp_row_tool_subtitle"
+        image="@drawable/ghcp_default_row_tool"
+        imageAsBackground="true"
+        actionId="tab:tools" />
+</grid>

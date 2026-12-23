@@ -1,4 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">TVBee市场</string>
+
+    <!-- GenTV 桌面默认宫格文案（GHCP 1 · DEFAULT_GRID） -->
+    <string name="ghcp_default_title">发现大屏好应用</string>
+    <string name="ghcp_lead_title">自建家庭影院</string>
+    <string name="ghcp_lead_subtitle">精选专题 · 12 款应用</string>
+    <string name="ghcp_pick_charts_title">全站装机热榜</string>
+    <string name="ghcp_pick_charts_subtitle">人气与口碑排行</string>
+    <string name="ghcp_pick_github_title">社区星选</string>
+    <string name="ghcp_pick_github_subtitle">开源无广告大屏精选</string>
+    <string name="ghcp_group_quick">快捷直达</string>
+    <string name="ghcp_row_search_title">搜索应用</string>
+    <string name="ghcp_row_search_subtitle">拼音首字母速搜</string>
+    <string name="ghcp_row_installed_title">已安装与更新</string>
+    <string name="ghcp_row_installed_subtitle">检查应用升级</string>
+    <string name="ghcp_row_noads_title">告别片头广告</string>
+    <string name="ghcp_row_noads_subtitle">清爽观影合集</string>
+    <string name="ghcp_group_explore">分类探索</string>
+    <string name="ghcp_row_video_title">影音播放</string>
+    <string name="ghcp_row_video_subtitle">影院 · 播放器</string>
+    <string name="ghcp_row_game_title">游戏模拟</string>
+    <string name="ghcp_row_game_subtitle">串流 · 模拟器</string>
+    <string name="ghcp_row_tool_title">效率工具</string>
+    <string name="ghcp_row_tool_subtitle">快传 · NAS</string>
 </resources>

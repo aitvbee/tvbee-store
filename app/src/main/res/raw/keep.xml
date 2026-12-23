@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Preserve GenTV DEFAULT_GRID XML, its strings and drawables under release resource shrinking. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@xml/gen_default_grid,@drawable/ghcp_default_*,@string/ghcp_*" />

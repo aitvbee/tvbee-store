@@ -13,42 +13,47 @@ import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
 import android.net.Uri
+import android.os.CancellationSignal
 import android.os.ParcelFileDescriptor
 import com.xingxuan.tv.BuildConfig
 import com.xingxuan.tv.XingXuanApp
 import com.xingxuan.tv.data.AppEntry
+import com.xingxuan.tv.install.InstallState
 import okhttp3.Request
 import java.io.File
 import java.io.FileNotFoundException
 import kotlin.math.max
+import kotlin.math.min
 
 /**
- * Serves card covers to GenTV as `content://com.xingxuan.tv.ghcp/<kind>/<id>/v<versionCode>-<design>`.
+ * Serves Crisp Warm-Porcelain & Sky-Mist (清爽无泥灰浅主题) editorial artwork to GenTV (GHCP 1) as
+ * `content://<applicationId>.ghcp/<kind>/<id>/v<versionCode>-<design>`.
  *
- * GHCP 1 only reads images from the extension's own provider. This one is not exported: the content service grants
- * GenTV read access to the cover directories, and nothing else is readable. The version segment changes with every
- * build, so a re-drawn cover never hides behind the host's per-URI de-duplication.
- *
- * Covers are made for the host's cards rather than handed over raw, and carry no text (GenTV draws the titles):
- * - `tiles`: media-row card, 380 × 300 — the app's 16:10 tile as a rounded card on its blurred colour field. GenTV
- *   decodes card images within 480 × 300 and centre-crops them to about 1.27 : 1, so the tile arrives whole and sharp.
- * - `icons`: media-grid middle card and list thumbnail — the app's 16:10 tile itself.
- * - `topics`: media-grid lead card, 480 × 600 (decoded within 600 × 600, shown at about 4 : 5) — an editorial cover:
- *   the collection's gradient with a tilted wall of its apps' tiles below; GenTV writes the topic's name at the top left.
- * Rendered once per build into the cache directory.
+ * Optical cleanliness design:
+ * GenTV overlays cool deep-navy readability scrims (`0x59000000` / `0xD9060910` / `0x9608111D`) on
+ * text-bearing edges. Rather than painting extra dark/brown veils onto beige (which creates muddy
+ * olive-gray midtones), every card pairs a clean, hue-pure sky-mist edge that resonates optically
+ * with GenTV's scrim and releases briskly into spotless warm porcelain (`#FFFDF9`) with TVBee's
+ * signature honey-gold accents (`#FFD644` / `#F5A600`).
  */
 class TileProvider : ContentProvider() {
     override fun onCreate() = true
 
-    override fun openAssetFile(uri: Uri, mode: String): AssetFileDescriptor {
+    override fun openAssetFile(uri: Uri, mode: String): AssetFileDescriptor =
+        openAssetFile(uri, mode, null)
+
+    override fun openAssetFile(uri: Uri, mode: String, signal: CancellationSignal?): AssetFileDescriptor {
         if (mode != "r") throw SecurityException("read-only")
+        signal?.throwIfCanceled()
         val seg = uri.pathSegments
         if (seg.size != 3 || seg[0] !in KINDS || !ID.matches(seg[1])) throw FileNotFoundException(uri.toString())
-        val file = cover(context!!, seg[0], seg[1])
+        val file = cover(context!!, seg[0], seg[1], signal)
+        signal?.throwIfCanceled()
         val pfd = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
         return AssetFileDescriptor(pfd, 0, file.length())
     }
@@ -63,166 +68,454 @@ class TileProvider : ContentProvider() {
         const val AUTHORITY = "${BuildConfig.APPLICATION_ID}.ghcp"
         val ID = Regex("[a-z0-9_-]{1,60}")
         private const val TILES = "tiles"
-        private const val ICONS = "icons"
+        private const val SPOTLIGHTS = "spotlights"
+        private const val ROWS = "rows"
         private const val TOPICS = "topics"
-        private val KINDS = setOf(TILES, ICONS, TOPICS)
-        /** Bumped when the cover artwork changes within one build number, so neither cache serves the old drawing. */
-        private const val DESIGN = 5
-        /** Cover URI version: build number and artwork design. */
+        private const val UPDATES = "updates"
+        private val KINDS = setOf(TILES, SPOTLIGHTS, ROWS, TOPICS, UPDATES)
+
+        /** Bumped whenever the visual composition changes within the same versionCode. */
+        private const val DESIGN = 10
         const val VERSION = "v${BuildConfig.VERSION_CODE}-$DESIGN"
         val prefixes: List<Uri> = KINDS.map { Uri.parse("content://$AUTHORITY/$it") }
 
+        private const val MAX_CACHE_FILES = 96
+
+        // Crisp TVBee Warm-Porcelain & Sky-Mist Optical Palette (zero muddy midtones)
+        private const val PURE_PORCELAIN = 0xFFFFFDF9.toInt()
+        private const val WARM_IVORY = 0xFFF9F6EE.toInt()
+        private const val SKY_TOP = 0xFF306898.toInt()      // clean luminous cerulean-teal
+        private const val SKY_MIST = 0xFF6C92CE.toInt()     // clean sky-mist resonating with GenTV's 0x08111D scrim
+        private const val SKY_PALE = 0xFFE8F0FC.toInt()     // airy ice-mist bridge into pure porcelain
+        private const val HONEY_BRIGHT = 0xFFFFD644.toInt()
+        private const val HONEY = 0xFFF5A600.toInt()
+
         fun uri(appId: String) = build(TILES, appId)
-        fun iconUri(appId: String) = build(ICONS, appId)
+        fun spotlightUri(appId: String) = build(SPOTLIGHTS, appId)
+        fun rowUri(appId: String) = build(ROWS, appId)
         fun topicUri(collectionId: String) = build(TOPICS, collectionId)
-        private fun build(kind: String, id: String): Uri = Uri.Builder().scheme("content").authority(AUTHORITY)
-            .appendPath(kind).appendPath(id).appendPath(VERSION).build()
+        fun updatesUri(key: String) = build(UPDATES, key)
+
+        private fun build(kind: String, id: String): Uri = Uri.Builder()
+            .scheme("content")
+            .authority(AUTHORITY)
+            .appendPath(kind)
+            .appendPath(id)
+            .appendPath(VERSION)
+            .build()
 
         private val lock = Any()
         @Volatile private var swept = false
 
-        private fun cover(context: Context, kind: String, id: String): File = synchronized(lock) {
+        private fun cover(context: Context, kind: String, id: String, signal: CancellationSignal?): File = synchronized(lock) {
+            signal?.throwIfCanceled()
             val dir = File(context.cacheDir, "ghcp").apply { mkdirs() }
             val suffix = "-$VERSION.jpg"
-            if (!swept) { dir.listFiles()?.filterNot { it.name.endsWith(suffix) }?.forEach { it.delete() }; swept = true }
+            if (!swept) {
+                dir.listFiles()?.filterNot { it.name.endsWith(suffix) }?.forEach { it.delete() }
+                swept = true
+            }
             val file = File(dir, "$kind-$id$suffix")
             if (file.length() > 0) return file
             val bitmap = when (kind) {
-                TOPICS -> topic(context, id)
-                ICONS -> appImage(context, id) { it.tile } ?: throw FileNotFoundException(id)
-                else -> onField(context, id, 380, 300, tileWidth = 0.86f)
+                TOPICS -> renderTopic(context, id, signal)
+                UPDATES -> renderUpdates(context, signal)
+                SPOTLIGHTS -> renderSpotlight(context, id, signal)
+                ROWS -> renderRow(context, id, signal)
+                else -> renderLegacyTile(context, id, signal)
             }
+            signal?.throwIfCanceled()
             val tmp = File(dir, "$kind-$id.tmp")
-            tmp.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 90, it) }
-            bitmap.recycle()
+            try {
+                tmp.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 91, it) }
+            } finally {
+                bitmap.recycle()
+            }
             if (!tmp.renameTo(file)) throw FileNotFoundException(id)
+            pruneCache(dir)
             file
+        }
+
+        private fun pruneCache(dir: File) {
+            val files = dir.listFiles()?.filter { it.isFile && it.name.endsWith(".jpg") } ?: return
+            if (files.size <= MAX_CACHE_FILES) return
+            files.sortedBy { it.lastModified() }.take(files.size - MAX_CACHE_FILES).forEach { it.delete() }
+        }
+
+        // ------------------------------------------------------------------ Lead: Topic (480 × 600)
+
+        private fun renderTopic(context: Context, id: String, signal: CancellationSignal?): Bitmap {
+            val catalog = (context.applicationContext as XingXuanApp).catalog.catalog.value
+            val c = catalog.collections.firstOrNull { it.id == id } ?: throw FileNotFoundException(id)
+            val w = 480
+            val h = 600
+            val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(out)
+
+            val parsed = c.colors.mapNotNull { parseColorOrNull(it) }
+            val accentA = parsed.firstOrNull() ?: SKY_TOP
+            // Clean sky-tinted topic header (never muddy brown/gray) -> ice mist -> pure sunlit porcelain
+            val headerColor = blend(SKY_TOP, accentA, 0.30f)
+            val midColor = blend(SKY_PALE, accentA, 0.08f)
+
+            canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), Paint().apply {
+                shader = LinearGradient(
+                    0f, 0f, 0f, h.toFloat(),
+                    intArrayOf(headerColor, midColor, PURE_PORCELAIN, WARM_IVORY),
+                    floatArrayOf(0f, 0.36f, 0.56f, 1f),
+                    Shader.TileMode.CLAMP,
+                )
+            })
+
+            // Crisp sunlit highlights (zero muddy overlay)
+            drawRadialGlow(canvas, w * 0.90f, h * 0.08f, w * 0.55f, 0xFF8CD2FF.toInt(), 46)
+            drawRadialGlow(canvas, w * 0.84f, h * 0.92f, w * 0.65f, HONEY_BRIGHT, 58)
+
+            // Up to 4 representative app tiles floating cleanly over pure porcelain
+            val tiles = c.apps.mapNotNull { catalog.app(it) }
+                .take(4)
+                .mapNotNull { a -> signal?.throwIfCanceled(); appTile16x10(context, a) }
+            if (tiles.isNotEmpty()) {
+                fun tileAt(i: Int) = tiles[i % tiles.size]
+                if (tiles.size >= 2) {
+                    drawFloatingCard(canvas, tileAt(1), 122f, 352f, 196f, 122f, 16f, 7.0f, 235, 210)
+                }
+                if (tiles.size >= 3) {
+                    drawFloatingCard(canvas, tileAt(2), 368f, 374f, 206f, 129f, 16f, -6.0f, 244, 215)
+                }
+                if (tiles.size >= 4) {
+                    drawFloatingCard(canvas, tileAt(3), 126f, 510f, 178f, 111f, 14f, -4.0f, 235, 195)
+                }
+                drawFloatingCard(canvas, tileAt(0), 276f, 458f, 260f, 162f, 20f, -2.4f, 255, 240)
+                tiles.forEach { it.recycle() }
+            }
+
+            drawFourPointStar(canvas, w - 40f, 42f, 13f, 3.6f, Color.argb(240, 255, 232, 128))
+            drawTopSpecular(canvas, w, 90)
+            return out
+        }
+
+        // ------------------------------------------------------------------ Lead: Updates (480 × 600)
+
+        private fun renderUpdates(context: Context, signal: CancellationSignal?): Bitmap {
+            val app = context.applicationContext as XingXuanApp
+            val catalog = app.catalog.catalog.value
+            val states = app.installs.states.value
+            val updatable = catalog.apps.filter { (states[it.id] as? InstallState.Installed)?.update == true }.take(3)
+
+            val w = 480
+            val h = 600
+            val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(out)
+
+            // Crisp sapphire-blue top -> airy mist -> sunlit honey-porcelain floor
+            canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), Paint().apply {
+                shader = LinearGradient(
+                    0f, 0f, 0f, h.toFloat(),
+                    intArrayOf(0xFF36629E.toInt(), SKY_PALE, PURE_PORCELAIN, 0xFFFFF6DB.toInt()),
+                    floatArrayOf(0f, 0.36f, 0.56f, 1f),
+                    Shader.TileMode.CLAMP,
+                )
+            })
+            drawRadialGlow(canvas, w * 0.78f, h * 0.86f, w * 0.78f, HONEY_BRIGHT, 96)
+            drawRadialGlow(canvas, w * 0.22f, h * 0.90f, w * 0.56f, HONEY, 42)
+
+            val tiles = updatable.mapNotNull { a -> signal?.throwIfCanceled(); appTile16x10(context, a) }
+            if (tiles.isNotEmpty()) {
+                if (tiles.size >= 3) {
+                    drawFloatingCard(canvas, tiles[2], 130f, 372f, 198f, 124f, 16f, 7.5f, 235, 210)
+                }
+                if (tiles.size >= 2) {
+                    drawFloatingCard(canvas, tiles[1], 354f, 386f, 212f, 132f, 16f, -6.5f, 245, 215)
+                }
+                drawFloatingCard(canvas, tiles[0], 246f, 466f, 272f, 170f, 20f, -2.4f, 255, 240)
+                tiles.forEach { it.recycle() }
+            }
+
+            drawFourPointStar(canvas, w - 40f, 44f, 15f, 4.0f, Color.argb(248, 255, 232, 124))
+            drawFourPointStar(canvas, w - 70f, 70f, 7.5f, 2.2f, Color.argb(200, 255, 222, 108))
+            drawTopSpecular(canvas, w, 96)
+            return out
+        }
+
+        // ------------------------------------------------------------------ Stacked Card: Spotlight (480 × 300)
+
+        private fun renderSpotlight(context: Context, id: String, signal: CancellationSignal?): Bitmap {
+            val catalog = (context.applicationContext as XingXuanApp).catalog.catalog.value
+            val entry = catalog.app(id) ?: throw FileNotFoundException(id)
+            signal?.throwIfCanceled()
+            val tile = appTile16x10(context, entry)
+            val w = 480
+            val h = 300
+            val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(out)
+
+            val accent = parseColorOrNull(entry.color) ?: HONEY
+
+            // Spotless pearl-porcelain canvas with crisp upper-right brand glow (zero murky bottom brown!)
+            drawLinearBg(canvas, w, h, PURE_PORCELAIN, 0xFFF3F6FC.toInt())
+            drawRadialGlow(canvas, w * 0.76f, h * 0.28f, w * 0.62f, accent, 58)
+
+            // Crisp bright white paper backplate
+            val ghost = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.argb(225, 255, 255, 255)
+                setShadowLayer(12f, 0f, 6f, Color.argb(32, 18, 32, 56))
+            }
+            canvas.save()
+            canvas.rotate(5.2f, 310f, 106f)
+            canvas.drawRoundRect(RectF(216f, 48f, 404f, 164f), 17f, 17f, ghost)
+            canvas.restore()
+
+            // Floating 16:10 app card positioned upper-right
+            drawFloatingCard(canvas, tile, 324f, 102f, 224f, 140f, 17f, -4.0f, 255, 235)
+            tile.recycle()
+
+            // Cool clear sky-mist whisper at bottom edge resonating cleanly with GenTV's 0xD9060910 scrim
+            canvas.drawRect(0f, h * 0.62f, w.toFloat(), h.toFloat(), Paint().apply {
+                shader = LinearGradient(
+                    0f, h * 0.62f, 0f, h.toFloat(),
+                    Color.TRANSPARENT, Color.argb(104, 120, 148, 192),
+                    Shader.TileMode.CLAMP,
+                )
+            })
+
+            drawTopSpecular(canvas, w, 140)
+            return out
+        }
+
+        // ------------------------------------------------------------------ List Row Background (480 × 180)
+
+        private fun renderRow(context: Context, id: String, signal: CancellationSignal?): Bitmap {
+            val catalog = (context.applicationContext as XingXuanApp).catalog.catalog.value
+            val entry = catalog.app(id) ?: throw FileNotFoundException(id)
+            signal?.throwIfCanceled()
+            val tile = appTile16x10(context, entry)
+            val w = 480
+            val h = 180
+            val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(out)
+
+            val accent = parseColorOrNull(entry.color) ?: HONEY
+
+            // Crisp Sky-Mist -> Ice-Pale -> Spotless Warm Porcelain (matches default grid, zero gray mud!)
+            canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), Paint().apply {
+                shader = LinearGradient(
+                    0f, 0f, w.toFloat(), 0f,
+                    intArrayOf(SKY_MIST, SKY_PALE, PURE_PORCELAIN),
+                    floatArrayOf(0f, 0.46f, 1f),
+                    Shader.TileMode.CLAMP,
+                )
+            })
+
+            // Subtle crisp brand halo strictly behind right-side micro-tile
+            drawRadialGlow(canvas, w * 0.84f, h * 0.50f, w * 0.28f, accent, 34)
+
+            // Right-third floating 16:10 app micro-tile
+            drawFloatingCard(canvas, tile, 390f, 90f, 136f, 85f, 12f, -2.0f, 255, 225)
+            tile.recycle()
+
+            drawTopSpecular(canvas, w, 110)
+            return out
+        }
+
+        // ------------------------------------------------------------------ Legacy media_row Card (380 × 300)
+
+        private fun renderLegacyTile(context: Context, id: String, signal: CancellationSignal?): Bitmap {
+            val catalog = (context.applicationContext as XingXuanApp).catalog.catalog.value
+            val entry = catalog.app(id) ?: throw FileNotFoundException(id)
+            signal?.throwIfCanceled()
+            val tile = appTile16x10(context, entry)
+            val w = 380
+            val h = 300
+            val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(out)
+
+            val accent = parseColorOrNull(entry.color) ?: HONEY
+            drawLinearBg(canvas, w, h, PURE_PORCELAIN, WARM_IVORY)
+            drawRadialGlow(canvas, w * 0.72f, h * 0.28f, w * 0.64f, accent, 48)
+            drawRadialGlow(canvas, w * 0.20f, h * 0.20f, w * 0.58f, HONEY_BRIGHT, 46)
+
+            val tw = w * 0.82f
+            val th = tw * 10f / 16f
+            drawFloatingCard(canvas, tile, w * 0.5f, h * 0.49f, tw, th, 16f, -1.5f, 255, 230)
+            tile.recycle()
+
+            drawTopSpecular(canvas, w, 130)
+            return out
+        }
+
+        // ------------------------------------------------------------------ App 16:10 Tile Synthesis
+
+        private fun appTile16x10(context: Context, app: AppEntry): Bitmap {
+            val w = 320
+            val h = 200
+            val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(out)
+            val c = parseColorOrNull(app.color) ?: 0xFF4F5D75.toInt()
+            val d = parseColorOrNull(app.colorDark) ?: 0xFF1C2333.toInt()
+            drawLinearBg(canvas, w, h, c, d)
+
+            val raw = rawAppImage(context, app) { it.tile }
+            if (raw != null) {
+                if (app.isRemoteIconTile) {
+                    drawRadialGlow(canvas, w * 0.28f, h * 0.22f, w * 0.65f, Color.WHITE, 34)
+                    val iconSize = h * 0.62f
+                    val left = (w - iconSize) / 2f
+                    val top = (h - iconSize) / 2f
+                    drawRoundedImage(canvas, raw, RectF(left, top, left + iconSize, top + iconSize), iconSize * 0.22f, 255, 160)
+                } else {
+                    drawCenterCrop(canvas, raw, w, h)
+                }
+                raw.recycle()
+            } else {
+                drawRadialGlow(canvas, w * 0.72f, h * 0.30f, w * 0.70f, Color.WHITE, 38)
+            }
+            return out
         }
 
         private fun asset(context: Context, path: String): Bitmap? =
             runCatching { context.assets.open(path).use { BitmapFactory.decodeStream(it) } }.getOrNull()
 
-        /**
-         * One of an app's catalog images ([pick]: tile / ambient): a bundled asset, or for apps added through the
-         * remote catalog a CDN URL, fetched through the app's HTTP cache (we're on a binder thread, not the main one).
-         */
-        private fun appImage(context: Context, id: String, pick: (AppEntry) -> String?): Bitmap? {
-            val app = context.applicationContext as XingXuanApp
-            val path = app.catalog.catalog.value.app(id)?.let(pick) ?: return null
+        private fun rawAppImage(context: Context, app: AppEntry, pick: (AppEntry) -> String?): Bitmap? {
+            val path = pick(app) ?: return null
+            if (path.isEmpty()) return null
             if ("://" !in path) return asset(context, path)
+            val hostApp = context.applicationContext as XingXuanApp
             return runCatching {
-                app.apiHttp.newCall(Request.Builder().url(path).build()).execute().use { r ->
+                hostApp.apiHttp.newCall(Request.Builder().url(path).build()).execute().use { r ->
                     if (r.isSuccessful) BitmapFactory.decodeStream(r.body.byteStream()) else null
                 }
             }.getOrNull()
         }
 
-        /** The app's tile as a rounded card ([tileWidth] of the width, a touch above the middle) on its blurred colour field. */
-        private fun onField(context: Context, id: String, w: Int, h: Int, tileWidth: Float): Bitmap {
-            val tile = appImage(context, id) { it.tile } ?: throw FileNotFoundException(id)
-            val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-            val canvas = Canvas(out)
-            val ambient = appImage(context, id) { it.ambient }
-            if (ambient != null) {
-                drawCover(canvas, ambient, w, h)
-                ambient.recycle()
-            } else canvas.drawColor(tile.getPixel(0, 0))
-            canvas.drawColor(Color.argb(46, 0, 0, 0))
-            val tw = w * tileWidth
-            val th = tw * tile.height / tile.width
-            val left = (w - tw) / 2
-            // The host's caption sits right below the cover, so optical centre is slightly high.
-            val y = (h - th) / 2 - 4f
-            drawCard(canvas, tile, RectF(left, y, left + tw, y + th), radius = 14f * w / 380f)
-            tile.recycle()
-            return out
+        // ------------------------------------------------------------------ Drawing Primitives
+
+        private fun drawLinearBg(canvas: Canvas, w: Int, h: Int, topLeft: Int, bottomRight: Int) {
+            canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), Paint().apply {
+                shader = LinearGradient(0f, 0f, w.toFloat(), h.toFloat(), topLeft, bottomRight, Shader.TileMode.CLAMP)
+            })
         }
 
-        /**
-         * A collection as an editorial cover: its two-colour gradient, a tilted wall of its apps' tiles filling the
-         * lower part and running off the edges, a fade back to the topic colour across the top (where GenTV writes
-         * the title), and a faint print grain.
-         */
-        private fun topic(context: Context, id: String): Bitmap {
-            val catalog = (context.applicationContext as XingXuanApp).catalog.catalog.value
-            val c = catalog.collections.firstOrNull { it.id == id } ?: throw FileNotFoundException(id)
-            val w = 480; val h = 600
-            val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-            val canvas = Canvas(out)
-            val colors = c.colors.mapNotNull { runCatching { Color.parseColor(it) }.getOrNull() }
-                .ifEmpty { listOf(0xFF5A6478.toInt()) }
-            val from = colors.first(); val to = colors.getOrElse(1) { from }
-            canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), Paint().apply {
-                shader = LinearGradient(0f, 0f, w.toFloat(), h.toFloat(), from, to, Shader.TileMode.CLAMP)
+        private fun drawRadialGlow(canvas: Canvas, cx: Float, cy: Float, radius: Float, color: Int, maxAlpha: Int) {
+            val r = Color.red(color); val g = Color.green(color); val b = Color.blue(color)
+            canvas.drawRect(0f, 0f, canvas.width.toFloat(), canvas.height.toFloat(), Paint().apply {
+                shader = RadialGradient(
+                    cx, cy, max(1f, radius),
+                    intArrayOf(Color.argb(maxAlpha, r, g, b), Color.argb(maxAlpha / 3, r, g, b), Color.TRANSPARENT),
+                    floatArrayOf(0f, 0.48f, 1f),
+                    Shader.TileMode.CLAMP,
+                )
             })
-
-            // The wall: three tiles across, turned -14°, the rows shifted so no app sits above itself.
-            val tiles = c.apps.mapNotNull { catalog.app(it) }.mapNotNull { a -> appImage(context, a.id) { it.tile } }
-            if (tiles.isNotEmpty()) {
-                val tw = 200f; val th = tw * 10 / 16; val gap = 18f
-                canvas.save()
-                canvas.rotate(-14f, w * 0.62f, h * 0.7f)
-                for (r in 0 until 6) for (col in -1 until 3) {
-                    val x = 40f + col * (tw + gap) + (if (r % 2 == 1) (tw + gap) / 2 else 0f)
-                    val y = h * 0.30f + r * (th + gap)
-                    val tile = tiles[Math.floorMod(r * 2 + col, tiles.size)]
-                    drawCard(canvas, tile, RectF(x, y, x + tw, y + th), radius = 14f)
-                }
-                canvas.restore()
-                tiles.forEach { it.recycle() }
-            }
-
-            // Back to the topic colour across the top, so the title reads on a calm field and the wall rises out of it.
-            val top = blend(from, to, 0.25f)
-            canvas.drawRect(0f, 0f, w.toFloat(), h * 0.62f, Paint().apply {
-                shader = LinearGradient(0f, 0f, 0f, h * 0.62f,
-                    intArrayOf(top, Color.argb(225, Color.red(top), Color.green(top), Color.blue(top)), top and 0x00FFFFFF),
-                    floatArrayOf(0f, 0.42f, 1f), Shader.TileMode.CLAMP)
-            })
-            // A soft light at the upper right and a darker foot give the card some depth.
-            canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), Paint().apply {
-                shader = RadialGradient(w * 0.9f, 0f, w * 0.9f, Color.argb(46, 255, 255, 255), Color.TRANSPARENT, Shader.TileMode.CLAMP)
-            })
-            canvas.drawRect(0f, h * 0.7f, w.toFloat(), h.toFloat(), Paint().apply {
-                shader = LinearGradient(0f, h * 0.7f, 0f, h.toFloat(), Color.TRANSPARENT, Color.argb(70, 0, 0, 0), Shader.TileMode.CLAMP)
-            })
-            // Print grain: barely there, but it keeps the flat colour from looking like a placeholder.
-            val rnd = java.util.Random(id.hashCode().toLong())
-            val dot = Paint()
-            repeat(5000) {
-                dot.color = if (rnd.nextBoolean()) Color.argb(12, 255, 255, 255) else Color.argb(12, 0, 0, 0)
-                val x = rnd.nextInt(w).toFloat(); val y = rnd.nextInt(h).toFloat()
-                canvas.drawRect(x, y, x + 1.5f, y + 1.5f, dot)
-            }
-            return out
         }
 
-        private fun blend(a: Int, b: Int, t: Float): Int = Color.rgb(
-            (Color.red(a) + (Color.red(b) - Color.red(a)) * t).toInt(),
-            (Color.green(a) + (Color.green(b) - Color.green(a)) * t).toInt(),
-            (Color.blue(a) + (Color.blue(b) - Color.blue(a)) * t).toInt(),
-        )
+        private fun drawTopSpecular(canvas: Canvas, w: Int, alpha: Int) {
+            val p = Paint()
+            p.color = Color.argb(alpha, 255, 255, 255)
+            canvas.drawRect(0f, 0f, w.toFloat(), 1.5f, p)
+        }
 
-        private fun drawCover(canvas: Canvas, image: Bitmap, w: Int, h: Int) {
+        private fun drawFourPointStar(canvas: Canvas, cx: Float, cy: Float, rOuter: Float, rInner: Float, color: Int) {
+            val k = rInner * 0.72f
+            val path = Path().apply {
+                moveTo(cx, cy - rOuter)
+                quadTo(cx + k, cy - k, cx + rOuter, cy)
+                quadTo(cx + k, cy + k, cx, cy + rOuter)
+                quadTo(cx - k, cy + k, cx - rOuter, cy)
+                quadTo(cx - k, cy - k, cx, cy - rOuter)
+                close()
+            }
+            canvas.drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                this.color = color
+                setShadowLayer(rOuter * 0.45f, 0f, 0f, Color.argb(90, Color.red(color), Color.green(color), Color.blue(color)))
+            })
+        }
+
+        private fun drawCenterCrop(canvas: Canvas, image: Bitmap, w: Int, h: Int) {
             val s = max(w / image.width.toFloat(), h / image.height.toFloat())
-            val dw = image.width * s; val dh = image.height * s
-            canvas.drawBitmap(image, null, RectF((w - dw) / 2, (h - dh) / 2, (w + dw) / 2, (h + dh) / 2),
-                Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+            val dw = image.width * s
+            val dh = image.height * s
+            canvas.drawBitmap(
+                image, null,
+                RectF((w - dw) / 2f, (h - dh) / 2f, (w + dw) / 2f, (h + dh) / 2f),
+                Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG),
+            )
         }
 
-        /** [image] filling [rect] as a rounded card with a soft shadow. */
-        private fun drawCard(canvas: Canvas, image: Bitmap, rect: RectF, radius: Float) {
-            val shadow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.argb(70, 0, 0, 0)
-                setShadowLayer(radius, 0f, radius * 0.45f, Color.argb(110, 0, 0, 0))
+        private fun drawFloatingCard(
+            canvas: Canvas,
+            image: Bitmap,
+            cx: Float,
+            cy: Float,
+            w: Float,
+            h: Float,
+            radius: Float,
+            angleDeg: Float,
+            alpha: Int,
+            rimAlpha: Int,
+        ) {
+            val rect = RectF(cx - w / 2f, cy - h / 2f, cx + w / 2f, cy + h / 2f)
+            canvas.save()
+            if (angleDeg != 0f) canvas.rotate(angleDeg, cx, cy)
+            drawRoundedImage(canvas, image, rect, radius, alpha, rimAlpha)
+            canvas.restore()
+        }
+
+        private fun drawRoundedImage(
+            canvas: Canvas,
+            image: Bitmap,
+            rect: RectF,
+            radius: Float,
+            alpha: Int,
+            rimAlpha: Int,
+        ) {
+            // Crisp cool-slate studio drop shadow (keeps porcelain spotless, never muddy brown)
+            val shadowScale = alpha / 255f
+            val ambientShadow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.argb((28 * shadowScale).toInt(), 18, 32, 56)
+                setShadowLayer(radius * 1.2f, 0f, radius * 0.50f, Color.argb((68 * shadowScale).toInt(), 18, 32, 56))
             }
-            canvas.drawRoundRect(rect, radius, radius, shadow)
-            val shader = BitmapShader(image, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
+            canvas.drawRoundRect(rect, radius, radius, ambientShadow)
+
+            val scale = max(rect.width() / image.width, rect.height() / image.height)
+            val dx = rect.left + (rect.width() - image.width * scale) / 2f
+            val dy = rect.top + (rect.height() - image.height * scale) / 2f
+            val bmpShader = BitmapShader(image, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
                 setLocalMatrix(Matrix().apply {
-                    setScale(rect.width() / image.width, rect.height() / image.height); postTranslate(rect.left, rect.top)
+                    setScale(scale, scale)
+                    postTranslate(dx, dy)
                 })
             }
-            canvas.drawRoundRect(rect, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { this.shader = shader })
+            val fill = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+                this.shader = bmpShader
+                this.alpha = alpha
+            }
+            canvas.drawRoundRect(rect, radius, radius, fill)
+
+            if (rimAlpha > 0) {
+                val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.STROKE
+                    strokeWidth = 1.5f
+                    this.shader = LinearGradient(
+                        rect.left, rect.top, rect.left, rect.bottom,
+                        Color.argb((rimAlpha * shadowScale).toInt(), 255, 255, 255),
+                        Color.argb((rimAlpha * 0.40f * shadowScale).toInt(), 255, 255, 255),
+                        Shader.TileMode.CLAMP,
+                    )
+                }
+                canvas.drawRoundRect(RectF(rect.left + 0.75f, rect.top + 0.75f, rect.right - 0.75f, rect.bottom - 0.75f), radius, radius, rim)
+            }
+        }
+
+        private fun parseColorOrNull(hex: String): Int? =
+            runCatching { Color.parseColor(hex) }.getOrNull()
+
+        private fun blend(a: Int, b: Int, t: Float): Int {
+            val k = min(1f, max(0f, t))
+            return Color.rgb(
+                (Color.red(a) + (Color.red(b) - Color.red(a)) * k).toInt(),
+                (Color.green(a) + (Color.green(b) - Color.green(a)) * k).toInt(),
+                (Color.blue(a) + (Color.blue(b) - Color.blue(a)) * k).toInt(),
+            )
         }
     }
 }

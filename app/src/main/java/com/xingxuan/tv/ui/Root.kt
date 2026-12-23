@@ -336,24 +336,51 @@ fun Root(app: XingXuanApp, initialSplash: Boolean = false) {
             if (stack.isEmpty()) focusPage(tab)
         }
     }
-    // A card picked on the GenTV home: show that app's detail page (or the topic's list) on top of a fresh stack;
-    // Back returns to 首页.
+    // A card picked on the GenTV home: open the target app detail, topic list, installed updates, or tab.
+    // Back from pushed routes returns to 首页.
     LaunchedEffect(Unit) {
         app.openLink.collect { link ->
             if (link == null) return@collect
             app.openLink.value = null
             val cat = app.catalog.catalog.value
-            val route = when (link) {
-                is HomeLink.App -> Route.Detail(link.id).takeIf { cat.app(link.id) != null }?.also {
-                    app.analytics.rememberSlot(link.id, "gentv")
+            when (link) {
+                is HomeLink.TabDestination -> {
+                    val targetTab = when (link.name) {
+                        "charts" -> Tab.Charts
+                        "github" -> Tab.GitHub
+                        "video" -> Tab.Video
+                        "games" -> Tab.Games
+                        "tools" -> Tab.Tools
+                        "family" -> Tab.Family
+                        "search" -> Tab.Search
+                        "home" -> Tab.Home
+                        else -> null
+                    } ?: return@collect
+                    splashVisible = false
+                    menuFor = null; qr = null
+                    stack.clear()
+                    showTab(targetTab)
+                    scope.launch {
+                        withFrameNanos { }; withFrameNanos { }
+                        focusPage(targetTab)
+                    }
                 }
-                is HomeLink.Topic -> Route.CollectionList(link.id).takeIf { cat.collections.any { it.id == link.id } }
+                else -> {
+                    val route = when (link) {
+                        is HomeLink.App -> Route.Detail(link.id).takeIf { cat.app(link.id) != null }?.also {
+                            app.analytics.rememberSlot(link.id, "gentv")
+                        }
+                        is HomeLink.Topic -> Route.CollectionList(link.id).takeIf { cat.collections.any { it.id == link.id } }
+                        HomeLink.Installed -> Route.Installed
+                        is HomeLink.TabDestination -> null
+                    }
+                    if (route == null || stack.lastOrNull() == route) return@collect
+                    splashVisible = false
+                    menuFor = null; qr = null
+                    stack.clear()
+                    stack.add(route)
+                }
             }
-            if (route == null || stack.lastOrNull() == route) return@collect
-            splashVisible = false
-            menuFor = null; qr = null
-            stack.clear()
-            stack.add(route)
         }
     }
     // Sweeping across the tab bar never builds the pages in between: switch only once focus has rested

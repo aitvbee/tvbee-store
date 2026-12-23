@@ -42,9 +42,10 @@
                 <category android:name="android.intent.category.LAUNCHER" />
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
-            <!-- Gen 扩展：放到 GenTV 第一行时，聚焦图标即在桌面显示可更新 / 推荐应用 -->
+            <!-- Gen 扩展（GHCP 1）：放到 GenTV 第一行时，聚焦图标即在桌面呈现默认宫格并刷新动态推荐 -->
             <meta-data android:name="com.gentv.tv.home.PROTOCOL_MAJOR" android:value="1" />
             <meta-data android:name="com.gentv.tv.home.CONTENT_SERVICE" android:value="com.xingxuan.tv.ghcp.GenHomeService" />
+            <meta-data android:name="com.gentv.tv.home.DEFAULT_GRID" android:resource="@xml/gen_default_grid" />
         </activity>
 
         <service
