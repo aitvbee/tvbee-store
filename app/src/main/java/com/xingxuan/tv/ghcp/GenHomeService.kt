@@ -29,8 +29,24 @@ class GenHomeService : Service() {
     private lateinit var worker: HandlerThread
     private lateinit var endpoint: Messenger
 
-    private fun saved(grid: Boolean) =
-        File(filesDir, "gen-home-${TileProvider.VERSION}-${if (grid) "grid" else "row"}.json")
+    private data class RequestSpec(
+        val layoutLevel: Int,
+        val layoutWidthDp: Int,
+        val layoutHeightDp: Int,
+        val mediaGrid: Boolean,
+    ) {
+        val cacheKey: String
+            get() = when {
+                layoutLevel >= GenHomeLayout.LEVEL -> "layout-l${GenHomeLayout.LEVEL}-${bucket(layoutWidthDp)}x${bucket(layoutHeightDp)}"
+                mediaGrid -> "grid"
+                else -> "row"
+            }
+
+        private fun bucket(dp: Int): Int = if (dp <= 0) 0 else (dp / 20) * 20
+    }
+
+    private fun saved(spec: RequestSpec) =
+        File(filesDir, "gen-home-${TileProvider.VERSION}-${spec.cacheKey}.json")
 
     override fun onCreate() {
         super.onCreate()
@@ -45,25 +61,33 @@ class GenHomeService : Service() {
         val callers = packageManager.getPackagesForUid(request.sendingUid)
         if (callers == null || GenHomeContent.HOST_PACKAGE !in callers) return
         try {
-            if (request.data.getInt("protocolMajor", 0) != 1) return
-            val grid = request.data.getBoolean("mediaGrid", false)
+            val data = request.data
+            if (data.getInt("protocolMajor", 0) != 1) return
+            val spec = RequestSpec(
+                layoutLevel = data.getInt("layout", 0),
+                layoutWidthDp = data.getInt("layoutWidthDp", 0),
+                layoutHeightDp = data.getInt("layoutHeightDp", 0),
+                mediaGrid = data.getBoolean("mediaGrid", false),
+            )
             for (prefix in GenHomeContent.coverPrefixes) {
-                grantUriPermission(
-                    GenHomeContent.HOST_PACKAGE,
-                    prefix,
-                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PREFIX_URI_PERMISSION,
-                )
+                runCatching {
+                    grantUriPermission(
+                        GenHomeContent.HOST_PACKAGE,
+                        prefix,
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PREFIX_URI_PERMISSION,
+                    )
+                }
             }
             if (!built) {
-                val last = runCatching { saved(grid).readText() }.getOrNull()
+                val last = runCatching { saved(spec).readText() }.getOrNull()
                 if (!last.isNullOrEmpty()) {
                     send(reply, request.arg1, last)
-                    build(grid)
+                    build(spec)
                     refreshLater()
                     return
                 }
             }
-            send(reply, request.arg1, build(grid))
+            send(reply, request.arg1, build(spec))
             refreshLater()
         } catch (e: Exception) {
             Log.w(TAG, "snapshot failed: ${e.javaClass.simpleName}")
@@ -71,17 +95,20 @@ class GenHomeService : Service() {
     }
 
     /** Build a fresh snapshot from the current catalog, stats, and installed packages; cache for next cold start. */
-    private fun build(grid: Boolean): String {
+    private fun build(spec: RequestSpec): String {
         val app = application as XingXuanApp
         app.installs.refreshAll()
         val json = GenHomeContent.snapshot(
             catalog = app.catalog.catalog.value,
             states = app.installs.states.value,
-            grid = grid,
+            grid = spec.mediaGrid,
+            layoutLevel = spec.layoutLevel,
+            layoutWidthDp = spec.layoutWidthDp,
+            layoutHeightDp = spec.layoutHeightDp,
             stats = app.stats.counts.value,
         ).toString()
         built = true
-        val target = saved(grid)
+        val target = saved(spec)
         if (runCatching { target.readText() }.getOrNull() != json) {
             runCatching {
                 val current = "gen-home-${TileProvider.VERSION}-"

@@ -72,16 +72,20 @@ class TileProvider : ContentProvider() {
         private const val ROWS = "rows"
         private const val TOPICS = "topics"
         private const val UPDATES = "updates"
-        private val KINDS = setOf(TILES, SPOTLIGHTS, ROWS, TOPICS, UPDATES)
+        // Clean editorial channels tailored for GHCP layout level 1 (no forced scrim workarounds).
+        private const val ART = "art"
+        private const val HERO_TOPIC = "htopic"
+        private const val HERO_UPDATES = "hupdates"
+        private val KINDS = setOf(TILES, SPOTLIGHTS, ROWS, TOPICS, UPDATES, ART, HERO_TOPIC, HERO_UPDATES)
 
         /** Bumped whenever the visual composition changes within the same versionCode. */
-        private const val DESIGN = 10
+        private const val DESIGN = 12
         const val VERSION = "v${BuildConfig.VERSION_CODE}-$DESIGN"
         val prefixes: List<Uri> = KINDS.map { Uri.parse("content://$AUTHORITY/$it") }
 
-        private const val MAX_CACHE_FILES = 96
+        private const val MAX_CACHE_FILES = 128
 
-        // Crisp TVBee Warm-Porcelain & Sky-Mist Optical Palette (zero muddy midtones)
+        // Crisp TVBee Warm-Porcelain & Sky-Mist Optical Palette (legacy media_grid)
         private const val PURE_PORCELAIN = 0xFFFFFDF9.toInt()
         private const val WARM_IVORY = 0xFFF9F6EE.toInt()
         private const val SKY_TOP = 0xFF306898.toInt()      // clean luminous cerulean-teal
@@ -89,12 +93,18 @@ class TileProvider : ContentProvider() {
         private const val SKY_PALE = 0xFFE8F0FC.toInt()     // airy ice-mist bridge into pure porcelain
         private const val HONEY_BRIGHT = 0xFFFFD644.toInt()
         private const val HONEY = 0xFFF5A600.toInt()
+        // Obsidian-Honey Gallery Palette (GHCP layout level 1)
+        private const val OBSIDIAN_TOP = 0xFF1F1914.toInt()
+        private const val OBSIDIAN_DEEP = 0xFF110E0B.toInt()
 
         fun uri(appId: String) = build(TILES, appId)
         fun spotlightUri(appId: String) = build(SPOTLIGHTS, appId)
         fun rowUri(appId: String) = build(ROWS, appId)
         fun topicUri(collectionId: String) = build(TOPICS, collectionId)
         fun updatesUri(key: String) = build(UPDATES, key)
+        fun artUri(appId: String) = build(ART, appId)
+        fun heroTopicUri(collectionId: String) = build(HERO_TOPIC, collectionId)
+        fun heroUpdatesUri(key: String) = build(HERO_UPDATES, key)
 
         private fun build(kind: String, id: String): Uri = Uri.Builder()
             .scheme("content")
@@ -122,6 +132,9 @@ class TileProvider : ContentProvider() {
                 UPDATES -> renderUpdates(context, signal)
                 SPOTLIGHTS -> renderSpotlight(context, id, signal)
                 ROWS -> renderRow(context, id, signal)
+                ART -> renderCleanArt(context, id, signal)
+                HERO_TOPIC -> renderHeroTopic(context, id, signal)
+                HERO_UPDATES -> renderHeroUpdates(context)
                 else -> renderLegacyTile(context, id, signal)
             }
             signal?.throwIfCanceled()
@@ -341,6 +354,130 @@ class TileProvider : ContentProvider() {
             tile.recycle()
 
             drawTopSpecular(canvas, w, 130)
+            return out
+        }
+
+        // ------------------------------------------------------------------ GHCP layout: Clean Art (480 × 300)
+
+        /**
+         * Pure 16:10 app poster for GHCP layout level 1.
+         * Rich dark banners bleed edge-to-edge; light/white-backdrop tiles (or icon-only apps) are
+         * automatically framed inside an obsidian studio showcase stage so no harsh bright block
+         * clashes with the dark glass bento gallery.
+         */
+        private fun renderCleanArt(context: Context, id: String, signal: CancellationSignal?): Bitmap {
+            val catalog = (context.applicationContext as XingXuanApp).catalog.catalog.value
+            val entry = catalog.app(id) ?: throw FileNotFoundException(id)
+            signal?.throwIfCanceled()
+            val w = 480
+            val h = 300
+            val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(out)
+
+            val c = parseColorOrNull(entry.color) ?: HONEY
+            val d = parseColorOrNull(entry.colorDark) ?: OBSIDIAN_DEEP
+            val raw = rawAppImage(context, entry) { it.tile }
+            val brightOrIcon = raw != null && (entry.isRemoteIconTile || isBrightBackdrop(raw))
+            if (raw != null && !brightOrIcon) {
+                drawCenterCrop(canvas, raw, w, h)
+                raw.recycle()
+                drawTopSpecular(canvas, w, 42)
+            } else {
+                // Sculpted obsidian-tinted studio backdrop so light icons harmonize seamlessly
+                val bgTop = blend(OBSIDIAN_TOP, c, 0.28f)
+                val bgBot = blend(OBSIDIAN_DEEP, d, 0.36f)
+                drawLinearBg(canvas, w, h, bgTop, bgBot)
+                drawRadialGlow(canvas, w * 0.50f, h * 0.42f, w * 0.58f, c, 74)
+                drawRadialGlow(canvas, w * 0.86f, h * 0.14f, w * 0.42f, HONEY_BRIGHT, 34)
+                if (raw != null) {
+                    val aspect = raw.width.toFloat() / max(1, raw.height).toFloat()
+                    val cardH = if (entry.isRemoteIconTile) h * 0.54f else h * 0.62f
+                    val cardW = (cardH * aspect.coerceIn(1.0f, 1.6f)).coerceAtMost(w * 0.68f)
+                    val left = (w - cardW) / 2f
+                    val top = (h - cardH) / 2f - h * 0.06f
+                    val radius = if (entry.isRemoteIconTile) cardH * 0.24f else 20f
+                    drawRoundedImage(canvas, raw, RectF(left, top, left + cardW, top + cardH), radius, 255, 200)
+                    raw.recycle()
+                }
+                drawTopSpecular(canvas, w, 48)
+            }
+            return out
+        }
+
+        /** Samples perimeter pixels to detect white or light-gray card backdrops that clash on dark glass. */
+        private fun isBrightBackdrop(bmp: Bitmap): Boolean {
+            val bw = bmp.width
+            val bh = bmp.height
+            if (bw < 8 || bh < 8) return false
+            val xs = intArrayOf(2, bw / 4, bw / 2, bw * 3 / 4, bw - 3)
+            val ys = intArrayOf(2, bh / 4, bh / 2, bh * 3 / 4, bh - 3)
+            var sum = 0.0
+            var count = 0
+            for (x in xs) {
+                for (y in intArrayOf(2, bh - 3)) {
+                    val px = bmp.getPixel(x.coerceIn(0, bw - 1), y.coerceIn(0, bh - 1))
+                    sum += 0.299 * Color.red(px) + 0.587 * Color.green(px) + 0.114 * Color.blue(px)
+                    count++
+                }
+            }
+            for (y in ys) {
+                for (x in intArrayOf(2, bw - 3)) {
+                    val px = bmp.getPixel(x.coerceIn(0, bw - 1), y.coerceIn(0, bh - 1))
+                    sum += 0.299 * Color.red(px) + 0.587 * Color.green(px) + 0.114 * Color.blue(px)
+                    count++
+                }
+            }
+            return count > 0 && (sum / count) > 135.0
+        }
+
+        // ------------------------------------------------------------------ GHCP layout: Obsidian Hero Topic (480 × 600)
+
+        /** Maps any built-in or remote collection ID to its curated 2x-supersampled studio optical artwork. */
+        private fun heroAssetForTopic(id: String): String = when (id) {
+            "gameroom", "cloudgame" -> "ghcp/hero_gameroom.jpg"
+            "hometheater", "musthave", "aggregator" -> "ghcp/hero_hometheater.jpg"
+            "noads" -> "ghcp/hero_noads.jpg"
+            "music", "music_ktv" -> "ghcp/hero_music.jpg"
+            "toolbox", "nascloud" -> "ghcp/hero_toolbox.jpg"
+            "launchers" -> "ghcp/hero_launchers.jpg"
+            "shortdrama", "kidsbest", "parents" -> "ghcp/hero_shortdrama.jpg"
+            else -> "ghcp/hero_hometheater.jpg"
+        }
+
+        /** Gallery-grade optical glass studio poster for the lead topic card. */
+        private fun renderHeroTopic(context: Context, id: String, signal: CancellationSignal?): Bitmap {
+            signal?.throwIfCanceled()
+            asset(context, heroAssetForTopic(id))?.let { return it }
+
+            // Procedural obsidian fallback only if packaged asset is absent
+            val catalog = (context.applicationContext as XingXuanApp).catalog.catalog.value
+            val c = catalog.collections.firstOrNull { it.id == id } ?: throw FileNotFoundException(id)
+            val w = 480
+            val h = 600
+            val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(out)
+            val accentA = c.colors.firstNotNullOfOrNull { parseColorOrNull(it) } ?: HONEY
+            drawLinearBg(canvas, w, h, blend(OBSIDIAN_TOP, accentA, 0.34f), OBSIDIAN_DEEP)
+            drawRadialGlow(canvas, w * 0.50f, h * 0.38f, w * 0.68f, accentA, 92)
+            drawRadialGlow(canvas, w * 0.78f, h * 0.24f, w * 0.48f, HONEY_BRIGHT, 46)
+            drawFourPointStar(canvas, w - 42f, 44f, 12f, 3.2f, Color.argb(235, 255, 216, 88))
+            drawTopSpecular(canvas, w, 72)
+            return out
+        }
+
+        // ------------------------------------------------------------------ GHCP layout: Obsidian Updates Aura (480 × 600)
+
+        /** Gallery-grade optical star crystal backdrop for the updates beacon card. */
+        private fun renderHeroUpdates(context: Context): Bitmap {
+            asset(context, "ghcp/hero_updates.jpg")?.let { return it }
+            val w = 480
+            val h = 600
+            val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(out)
+            drawLinearBg(canvas, w, h, 0xFF281E11.toInt(), OBSIDIAN_DEEP)
+            drawRadialGlow(canvas, w * 0.80f, h * 0.20f, w * 0.72f, HONEY_BRIGHT, 86)
+            drawFourPointStar(canvas, w - 52f, 56f, 16f, 4.0f, Color.argb(235, 255, 216, 88))
+            drawTopSpecular(canvas, w, 78)
             return out
         }
 

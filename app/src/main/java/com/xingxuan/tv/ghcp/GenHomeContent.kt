@@ -10,6 +10,7 @@ import com.xingxuan.tv.data.formatDownloads
 import com.xingxuan.tv.install.InstallState
 import org.json.JSONArray
 import org.json.JSONObject
+import java.nio.charset.StandardCharsets
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
@@ -56,14 +57,107 @@ object GenHomeContent {
         }
     }
 
+    private const val MAX_SNAPSHOT_BYTES = 65_536
+
+    /**
+     * Picks the richest template the host advertises (strict GHCP 1 version adaptation):
+     * 1. `layout >= 1` -> custom Obsidian & Honey Bento (`template = "layout"`, `level = 1`)
+     * 2. `mediaGrid == true` -> 4-column `media_grid`
+     * 3. otherwise -> base `media_row`
+     * Any build error, tiny canvas, or 64 KiB overflow falls back gracefully to the next tier.
+     */
     fun snapshot(
         catalog: Catalog,
         states: Map<String, InstallState>,
         grid: Boolean,
+        layoutLevel: Int = 0,
+        layoutWidthDp: Int = 0,
+        layoutHeightDp: Int = 0,
         stats: Map<String, AppDownloadStats> = emptyMap(),
         today: LocalDate = LocalDate.now(),
         now: Instant = Instant.now(),
-    ): JSONObject = if (grid) grid(catalog, states, stats, today, now) else row(catalog, states, today)
+    ): JSONObject {
+        if (layoutLevel >= GenHomeLayout.LEVEL) {
+            val custom = runCatching {
+                layoutSnapshot(catalog, states, stats, layoutWidthDp, layoutHeightDp, today, now)
+            }.getOrNull()
+            if (custom != null && custom.toString().toByteArray(StandardCharsets.UTF_8).size <= MAX_SNAPSHOT_BYTES) {
+                return custom
+            }
+        }
+        return if (grid) grid(catalog, states, stats, today, now) else row(catalog, states, today)
+    }
+
+    private fun layoutSnapshot(
+        catalog: Catalog,
+        states: Map<String, InstallState>,
+        stats: Map<String, AppDownloadStats>,
+        widthDp: Int,
+        heightDp: Int,
+        today: LocalDate,
+        now: Instant,
+    ): JSONObject? {
+        val updatable = updates(catalog, states)
+        val ghApps = catalog.apps.filter { it.isGitHub }
+        val storeApps = catalog.apps.filter { !it.isGitHub && it.tier < 2 }
+        val rankScore: (AppEntry) -> Long = { it.popularity.toLong() + (stats[it.id]?.recent7d ?: 0L) * 35L }
+
+        val hasStoreCharts = storeApps.size >= 3
+        val chartTitle = if (hasStoreCharts) HOT_BOARD else STAR_BOARD
+        val chartApps = if (hasStoreCharts) {
+            storeApps.sortedWith(compareBy<AppEntry> { it.tier }.thenByDescending(rankScore)).take(3)
+        } else {
+            ghApps.sortedByDescending { it.stars }.take(3)
+        }
+        val reservedForCharts = chartApps.map { it.id }.toSet()
+
+        val pickPool = (catalog.picks + catalog.featured.map { it.app })
+            .distinct()
+            .mapNotNull { catalog.app(it) }
+            .filter { it.id !in reservedForCharts }
+        val picks = rotate(fresh(pickPool, states), today, keepLead = false).take(2)
+        val topic = if (updatable.isEmpty()) rotate(catalog.collections, today, keepLead = false).firstOrNull() else null
+        val updatesKey = if (updatable.isNotEmpty()) {
+            updatable.take(3).joinToString(",") { "${it.id}@${it.release.tag}" }.hashCode().toUInt().toString(16)
+        } else ""
+
+        val layoutObj = GenHomeLayout.build(
+            GenHomeLayout.Data(
+                activity = ACTIVITY,
+                updatable = updatable,
+                updatesKey = updatesKey,
+                topic = topic,
+                picks = picks,
+                chartTitle = chartTitle,
+                chartApps = chartApps,
+                hasStoreCharts = hasStoreCharts,
+                stats = stats,
+                githubCount = ghApps.size,
+                now = now,
+                clean = ::clean,
+                stars = ::stars,
+                ago = ::ago,
+            ),
+            widthDp = widthDp,
+            heightDp = heightDp,
+        ) ?: return null
+
+        val keyParts = buildList {
+            if (updatable.isNotEmpty()) add("upd:$updatesKey") else topic?.let { add("topic-${it.id}") }
+            picks.forEach { add("${it.id}@${it.release.tag}") }
+            chartApps.forEach { add("${it.id}@${it.release.tag}") }
+            add("${widthDp}x${heightDp}")
+        }
+        val key = keyParts.joinToString(",").hashCode().toUInt().toString(16)
+        return base(
+            id = "layout-${today.toEpochDay()}-$key",
+            template = "layout",
+            title = if (updatable.isNotEmpty()) "TVBee市场 · ${updatable.size} 款应用可更新" else "TVBee市场 · 今日精选",
+            subtitle = null,
+            ttl = if (updatable.isNotEmpty()) 120 else 300,
+            items = JSONArray(),
+        ).put("layout", layoutObj)
+    }
 
     private fun updates(catalog: Catalog, states: Map<String, InstallState>): List<AppEntry> =
         catalog.apps.filter { (states[it.id] as? InstallState.Installed)?.update == true }
