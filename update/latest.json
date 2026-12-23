@@ -1,15 +1,15 @@
-{"sig":"MEUCIQC9lClAB1oeWksH3lpmRIjSbLnGpe/M/voX09in01kyawIgC1GL3BYGvhddYokk5+h4XZaiYX9FuU9N3BdmJcMMOQU=",
- "tag": "v1.4.0",
- "name": "TVBee 商店 v1.4.0",
- "publishedAt": "2026-12-15T12:27:09Z",
- "url": "https://github.com/aitvbee/tvbee-store/releases/tag/v1.4.0",
- "body": "## TVBee 商店 v1.4.0\n\n- 全新暖纸大屏视觉升级，顶部导航与焦点动画全面打磨\n- 新增全站装机热榜、社区星选专区与全客厅频道分类，支持远程签名目录热更新\n- 极轻体积零广告免登录，下载全链路 SHA-256 逐字节校验\n",
+{"sig":"MEUCIQD3iFZ7HUcd9MnRqA5Tr2ZbgbwQfZr0gn347aU3G7+RLgIgB8c1T6qZaE4Xpk5YDPiffIiYOufKUmGDom0vzwVjfBQ=",
+ "tag": "v1.5.0",
+ "name": "TVBee 商店 v1.5.0",
+ "publishedAt": "2026-12-23T03:57:07Z",
+ "url": "https://github.com/aitvbee/tvbee-store/releases/tag/v1.5.0",
+ "body": "## TVBee 商店 v1.5.0\n\n- 全新适配 GenTV 声明式桌面布局（GHCP layout level 1）：「夜曜蜜金」三栏 Bento 画廊，50% 半透明玻璃面板叠加 80% 封面图与 8 套定制 3D 光学专题主视觉，自动兼容新旧版本 GenTV 与不同画布尺寸\n- 新增 GenTV 桌面静态默认宫格（DEFAULT_GRID）及排行榜、社区星选、搜索、已安装与更新深链直达\n- 修复 3 处线上崩溃：Android 9 Root/定制盒子动态广播权限崩溃、荣耀/爱普生等设备跳转未知来源安装权限页 SecurityException 降级、跨版本/后台恢复 SavedState 反序列化异常\n\n**SHA-256**: `0341f4a5ae21089252092822f5c9c52a44ceceb10fe4dcb59c18e69e5d2f96cf`\n",
  "assets": [
   {
-   "name": "tvbee-store-v1.4.0.apk",
-   "size": 5973661,
-   "sha256": "3c5e1c1350f7e85001316bf6088a5d96b2f804af8d6e66123ac7bb4846fa1751",
-   "url": "https://store.tvbee.net/update/tvbee-store-v1.4.0.apk"
+   "name": "tvbee-store-v1.5.0.apk",
+   "size": 6286075,
+   "sha256": "0341f4a5ae21089252092822f5c9c52a44ceceb10fe4dcb59c18e69e5d2f96cf",
+   "url": "https://store.tvbee.net/update/tvbee-store-v1.5.0.apk"
   }
  ]
 }
