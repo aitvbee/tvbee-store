@@ -73,11 +73,11 @@ class XingXuanApp : Application(), SingletonImageLoader.Factory {
     override fun newImageLoader(context: PlatformContext): ImageLoader =
         ImageLoader.Builder(context)
             .components { add(OkHttpNetworkFetcherFactory(callFactory = { baseHttp })) }
-            .memoryCache { MemoryCache.Builder().maxSizePercent(context, if (Perf.lite) 0.12 else 0.2).build() }
+            .memoryCache { MemoryCache.Builder().maxSizePercent(context, if (Perf.lite) 0.14 else 0.22).build() }
             .diskCache { DiskCache.Builder().directory(File(cacheDir, "images")).maxSizeBytes(if (Perf.lite) 32L * 1024 * 1024 else 64L * 1024 * 1024).build() }
-            // Cross-fades redraw the image every frame for a while; skip them on weak boxes.
-            .crossfade(if (Perf.lite) 0 else 180)
-            // Opaque JPEG tiles/screenshots look the same in 16-bit and take half the memory.
-            .allowRgb565(Perf.lite)
+            // Skip crossfade so fast shelf scrolling never triggers 11 frames of extra alpha compositing per tile.
+            .crossfade(0)
+            // Opaque JPEG tiles/screenshots look identical in RGB_565 while halving texture memory & GPU upload time.
+            .allowRgb565(true)
             .build()
 }

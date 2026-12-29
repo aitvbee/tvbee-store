@@ -152,8 +152,7 @@ fun Shelf(
     title: String?, subtitle: String? = null, gap: Dp = 48.dp, topGap: Dp = 30.dp, sparkle: Color? = null,
     content: LazyListScope.() -> Unit,
 ) {
-    // Each shelf is its own render layer, so scrolling the page moves layers instead of re-drawing every title.
-    Column(Modifier.fillMaxWidth().graphicsLayer()) {
+    Column(Modifier.fillMaxWidth()) {
         if (title != null) {
             SectionTitle(title, subtitle, sparkle = sparkle)
             Spacer(Modifier.height(topGap))
@@ -173,55 +172,58 @@ fun Shelf(
 /**
  * Renders an app's 16:10 tile artwork: bundled/banner tiles fill edge-to-edge; remote square icons (ZNDS)
  * are composited live onto a two-tone diagonal gradient derived from the icon's dominant colour.
+ * Uses explicit design dimensions + [rememberSizedRequest] to avoid BoxWithConstraints subcomposition
+ * and full-resolution bitmap decodes during fast LazyRow/LazyColumn scrolling.
  */
 @Composable
-fun AppTileArtwork(app: AppEntry, modifier: Modifier = Modifier, iconFraction: Float = 0.62f) {
-    val c = remember(app.color) { parseColor(app.color) }
-    val d = remember(app.colorDark) { parseColor(app.colorDark) }
+fun AppTileArtwork(
+    app: AppEntry,
+    modifier: Modifier = Modifier,
+    iconFraction: Float = 0.62f,
+    widthDp: Int = 400,
+    heightDp: Int = 250,
+) {
+    val bgBrush = remember(app.color, app.colorDark, app.isRemoteIconTile) {
+        val c = parseColor(app.color)
+        val d = parseColor(app.colorDark)
+        Brush.linearGradient(
+            if (app.isRemoteIconTile) listOf(c, d) else listOf(d, c.copy(alpha = 0.72f)),
+            start = Offset.Zero,
+            end = Offset.Infinite,
+        )
+    }
     if (!app.isRemoteIconTile) {
-        Box(
-            modifier.background(
-                Brush.linearGradient(
-                    listOf(d, c.copy(alpha = 0.72f)),
-                    start = androidx.compose.ui.geometry.Offset.Zero,
-                    end = androidx.compose.ui.geometry.Offset.Infinite,
-                )
-            )
-        ) {
+        Box(modifier.background(bgBrush)) {
             if (app.tileUri.isNotEmpty()) {
-                AsyncImage(app.tileUri, app.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                val req = rememberSizedRequest(app.tileUri, widthDp, heightDp)
+                AsyncImage(req, app.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             }
         }
         return
     }
-    Box(
-        modifier.background(
-            Brush.linearGradient(
-                listOf(c, d),
-                start = androidx.compose.ui.geometry.Offset.Zero,
-                end = androidx.compose.ui.geometry.Offset.Infinite,
-            )
-        ),
-        contentAlignment = Alignment.Center,
-    ) {
+    Box(modifier.background(bgBrush), contentAlignment = Alignment.Center) {
         if (app.tileUri.isNotEmpty()) {
-            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                val iconSize = minOf(maxWidth, maxHeight) * iconFraction
-                AsyncImage(
-                    app.tileUri, app.name,
-                    Modifier
-                        .size(iconSize)
-                        .graphicsLayer {
-                            if (!Perf.lite) shadowElevation = (iconSize * 0.14f).toPx()
-                            shape = RoundedCornerShape(iconSize * 0.22f)
-                            clip = true
-                        },
-                    contentScale = ContentScale.Crop,
-                )
-            }
+            val iconDp = (minOf(widthDp, heightDp) * iconFraction).toInt().coerceAtLeast(32)
+            val iconSize = iconDp.dp
+            val req = rememberSizedRequest(app.tileUri, iconDp, iconDp)
+            AsyncImage(
+                req, app.name,
+                Modifier
+                    .size(iconSize)
+                    .clip(RoundedCornerShape((iconDp * 0.22f).dp)),
+                contentScale = ContentScale.Crop,
+            )
         }
     }
 }
+
+private val TileTagShape = RoundedCornerShape(8.dp)
+private val BannerShape = RoundedCornerShape(20.dp)
+private val BannerFallbackTileShape = RoundedCornerShape(18.dp)
+private val BannerBadgeShape = RoundedCornerShape(7.dp)
+private val CollectionCardShape = RoundedCornerShape(22.dp)
+private val CollectionFanShape = RoundedCornerShape(12.dp)
+private val SoftCardShape = RoundedCornerShape(22.dp)
 
 /** The tvOS app tile: 16:10 artwork, name + caption that slide down and brighten on focus. */
 @Composable
@@ -238,24 +240,36 @@ fun AppTile(
 ) {
     val nav = LocalNav.current
     var focused by remember { mutableStateOf(false) }
-    // Label slide + brighten: read only in the offset / draw lambdas below (no per-frame recomposition).
-    val p = animateFloatAsState(if (focused) 1f else 0f, tween(FOCUS_MS, easing = TvEase), label = "label")
+    // Single 0→1 animation drives BOTH the card lift/rim AND the label slide/brighten.
+    val p = animateFloatAsState(if (focused) 1f else 0f, tween(FOCUS_MS, easing = TvEase), label = "tile")
     val nameColor = remember { ColorProducer { lerp(Palette.secondary, Palette.text, p.value) } }
     val captionColor = remember { ColorProducer { lerp(Palette.secondary, Palette.text, p.value).let { it.copy(alpha = it.alpha * 0.8f) } } }
+    val corner = width * 0.04f
+    val cardShape = remember(corner) { RoundedCornerShape(corner) }
     Column(Modifier.width(width)) {
-        LiftCard(
-            modifier.returnFocus(key).width(width).height(width * 0.625f),
-            shape = RoundedCornerShape(width * 0.04f),
-            onFocus = { focused = it; if (it) nav.prefetch(app) }, onLongClick = { nav.menu(app) },
+        LiftCardCore(
+            modifier = modifier.returnFocus(key).width(width).height(width * 0.625f),
+            shape = cardShape,
+            cornerRadius = corner,
+            focusedScale = 1.14f,
+            progress = { p.value },
+            focused = focused,
+            onFocusChange = { focused = it; if (it) nav.prefetch(app) },
+            onLongClick = { nav.menu(app) },
             onClick = onClick ?: { nav.openApp(app, key) },
         ) {
-            AppTileArtwork(app, Modifier.fillMaxSize())
+            AppTileArtwork(
+                app,
+                Modifier.fillMaxSize(),
+                widthDp = width.value.toInt(),
+                heightDp = (width.value * 0.625f).toInt(),
+            )
             if (tag != null) {
                 Box(
                     Modifier
                         .align(Alignment.TopStart)
                         .padding(14.dp)
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(TileTagShape)
                         .background(Color(0xA612151C))
                         .padding(horizontal = 10.dp, vertical = 4.dp),
                 ) {
@@ -267,7 +281,7 @@ fun AppTile(
             }
         }
         // Own layer: when the shelf scrolls or the label slides, only this layer moves — the text isn't re-recorded.
-        Row(Modifier.padding(top = 20.dp).graphicsLayer { translationY = 20.dp.toPx() * p.value }) {
+        Row(Modifier.padding(top = 20.dp).graphicsLayer { translationY = 22.dp.toPx() * p.value }) {
             if (rank != null) {
                 Txt("$rank", LabelRank, nameColor, Modifier.padding(end = 14.dp))
             }
@@ -328,7 +342,7 @@ fun PillButton(
     }
     Box(
         modifier
-            .graphicsLayer { val s = 1f + 0.08f * p.value; scaleX = s; scaleY = s }
+            .graphicsLayer { val s = 1f + 0.11f * p.value; scaleX = s; scaleY = s }
             .tvClickable(onFocus = { focused = it; onFocus(it) }, enabled = true, onClick = { if (enabled) onClick() })
             .height(height)
             .widthIn(min = maxOf(minWidth, height)),
@@ -862,30 +876,42 @@ private fun RetryIcon(color: Color, size: Dp = 24.dp) {
 
 // ------------------------------------------------------------------ cards
 
+private val BannerScrim = Brush.horizontalGradient(
+    0f to Color(0xD9040816),
+    0.42f to Color(0x66040816),
+    0.68f to Color.Transparent,
+)
+
 /** Featured hero card: 1050×392 (70% of the original 1500×560 design, per review). */
 @Composable
 fun FeaturedBanner(app: AppEntry, feature: Featured, onFocus: (Boolean) -> Unit, onClick: () -> Unit) {
-    LiftCard(
-        Modifier.width(1050.dp).height(392.dp), RoundedCornerShape(20.dp), focusedScale = 1.05f,
-        focusElevation = 28.dp, onFocus = onFocus, onClick = onClick,
-    ) {
+    val fallbackBrush = remember(app.color, app.colorDark) {
         val c = parseColor(app.color)
         val d = parseColor(app.colorDark)
+        Brush.linearGradient(listOf(d, c.copy(alpha = 0.9f).compositeOn(d)))
+    }
+    LiftCard(
+        Modifier.width(1050.dp).height(392.dp), BannerShape, cornerRadius = 20.dp, focusedScale = 1.04f,
+        onFocus = onFocus, onClick = onClick,
+    ) {
         if (feature.hero != null) {
-            AsyncImage(imageUri(feature.hero), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            val heroReq = rememberSizedRequest(imageUri(feature.hero), 1050, 392)
+            AsyncImage(heroReq, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         } else {
-            Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(d, c.copy(alpha = 0.9f).compositeOn(d)))))
+            Box(Modifier.fillMaxSize().background(fallbackBrush))
+            val tileReq = rememberSizedRequest(app.tileUri, 420, 262)
             AsyncImage(
-                app.tileUri, null,
+                tileReq, null,
                 Modifier.align(Alignment.CenterEnd).padding(end = 90.dp).width(420.dp).height(262.dp)
-                    .graphicsLayer { shadowElevation = if (Perf.lite) 0f else 28.dp.toPx(); shape = RoundedCornerShape(18.dp); clip = true },
+                    .clip(BannerFallbackTileShape),
                 contentScale = ContentScale.Crop,
             )
         }
-        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color(0xD9040816), 0.42f to Color(0x66040816), 0.68f to Color.Transparent)))
+        Box(Modifier.fillMaxSize().background(BannerScrim))
         Column(Modifier.align(Alignment.BottomStart).padding(start = 45.dp, bottom = 40.dp).width(540.dp)) {
             if (feature.hero != null) {
-                AsyncImage(app.tileUri, null, Modifier.width(84.dp).height(52.dp).clip(RoundedCornerShape(7.dp)), contentScale = ContentScale.Crop)
+                val badgeReq = rememberSizedRequest(app.tileUri, 84, 52)
+                AsyncImage(badgeReq, null, Modifier.width(84.dp).height(52.dp).clip(BannerBadgeShape), contentScale = ContentScale.Crop)
                 Spacer(Modifier.height(17.dp))
             }
             Txt(feature.eyebrow, ts(18, 500, Color.White.copy(alpha = 0.72f)))
@@ -904,19 +930,21 @@ private fun Int.sp() = androidx.compose.ui.unit.TextUnit(this.toFloat(), android
 
 @Composable
 fun CollectionCard(collection: Collection, apps: List<AppEntry>, onClick: () -> Unit) {
-    val colors = collection.colors.map { parseColor(it) }
-    LiftCard(Modifier.width(760.dp).height(428.dp), RoundedCornerShape(22.dp), focusedScale = 1.06f, onClick = onClick) {
-        Box(Modifier.fillMaxSize().background(Brush.linearGradient(colors)))
-        val fan = apps.take(3)
+    val bgBrush = remember(collection.colors) { Brush.linearGradient(collection.colors.map { parseColor(it) }) }
+    val fan = remember(apps) { apps.take(3) }
+    LiftCard(Modifier.width(760.dp).height(428.dp), CollectionCardShape, cornerRadius = 22.dp, focusedScale = 1.09f, onClick = onClick) {
+        Box(Modifier.fillMaxSize().background(bgBrush))
         Box(Modifier.align(Alignment.TopEnd).padding(top = 52.dp, end = 52.dp).width(330.dp).height(230.dp)) {
-            val spots = listOf(Triple(0.dp, 40.dp, -8f), Triple(124.dp, 80.dp, 6f), Triple(56.dp, 0.dp, 0f))
+            val spots = remember { listOf(Triple(0.dp, 40.dp, -8f), Triple(124.dp, 80.dp, 6f), Triple(56.dp, 0.dp, 0f)) }
             fan.reversed().forEachIndexed { i, a ->
                 val (x, y, r) = spots[(i + (3 - fan.size)).coerceIn(0, 2)]
                 AppTileArtwork(
                     a,
                     Modifier.offset(x, y).width(208.dp).height(130.dp).graphicsLayer {
-                        rotationZ = r; shadowElevation = if (Perf.lite) 0f else 18.dp.toPx(); shape = RoundedCornerShape(12.dp); clip = true
+                        rotationZ = r; shape = CollectionFanShape; clip = true
                     },
+                    widthDp = 208,
+                    heightDp = 130,
                 )
             }
         }
@@ -933,8 +961,8 @@ fun CollectionCard(collection: Collection, apps: List<AppEntry>, onClick: () -> 
 fun SoftCard(modifier: Modifier, onClick: () -> Unit = {}, content: @Composable (Boolean) -> Unit) {
     var focused by remember { mutableStateOf(false) }
     LiftCard(
-        modifier, RoundedCornerShape(22.dp), focusedScale = 1.06f, restElevation = 2.dp, focusElevation = 24.dp,
-        onFocus = { focused = it }, onClick = onClick, glare = false,
+        modifier, SoftCardShape, cornerRadius = 22.dp, focusedScale = 1.09f,
+        onFocus = { focused = it }, onClick = onClick,
     ) {
         // Opaque: a see-through fill let the card's own shadow show inside it (the "frame within a frame").
         Box(Modifier.fillMaxSize().background(if (focused) Palette.cardFocused else Palette.cardSolid)) { content(focused) }

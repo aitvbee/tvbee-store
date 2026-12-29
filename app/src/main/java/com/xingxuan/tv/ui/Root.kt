@@ -42,12 +42,15 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyListPrefetchStrategy
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -211,7 +214,9 @@ fun Root(app: XingXuanApp, initialSplash: Boolean = false) {
     }
     var updateOpen by remember { mutableStateOf(false) }
 
-    val lists = remember { Tab.entries.associateWith { LazyListState() } }
+    @OptIn(ExperimentalFoundationApi::class)
+    val lists = remember { Tab.entries.associateWith { LazyListState(prefetchStrategy = LazyListPrefetchStrategy(nestedPrefetchItemCount = 2)) } }
+    val homeScroll = rememberScrollState()
     val tabFocus = remember { Tab.entries.associateWith { FocusRequester() } }
     var tabBarFocused by remember { mutableStateOf(false) }
     // One pair per page: while two pages cross-fade, each keeps its own requesters, so focus can't land in the outgoing one.
@@ -413,21 +418,8 @@ fun Root(app: XingXuanApp, initialSplash: Boolean = false) {
             if (t != tab) { delay(if (t in alive) TAB_SETTLE_BUILT_MS else TAB_SETTLE_MS); go(t) }
         }
     }
-    // Build the remaining tab pages ahead of time, one per idle moment, so the first visit is instant too.
-    // A build is one long frame (~0.1–0.25 s on a weak box), invisible while nothing moves; skipped on low-RAM boxes.
-    LaunchedEffect(Unit) {
-        if (Perf.lite) return@LaunchedEffect
-        delay(PREWARM_START_MS)
-        for (t in Tab.entries) {
-            while (stack.isNotEmpty() || SystemClock.uptimeMillis() - lastKeyAt[0] < PREWARM_IDLE_MS) delay(250)
-            if (t !in alive) {
-                alive.add(t); delay(400)
-                // Place it once, invisibly, so its layers and drawing are recorded now rather than on first show.
-                warming = t; withFrameNanos { }; withFrameNanos { }; withFrameNanos { }; warming = null
-                delay(400)
-            }
-        }
-    }
+    // Build tabs on demand rather than eagerly composing all 8 hidden tabs during Home browsing
+    // (eager prewarm caused periodic 150-250ms main-thread frame drops on TV boxes).
     // The tab layer stays composed under detail / list screens; coming back, focus returns to where it was.
     LaunchedEffect(covered) {
         if (covered) { barAtPush[1] = true; barAtPush[0] = tabBarFocused; return@LaunchedEffect }
@@ -459,13 +451,18 @@ fun Root(app: XingXuanApp, initialSplash: Boolean = false) {
     }
 
     val list = lists.getValue(tab)
-    val atTop by remember(list) { derivedStateOf { list.firstVisibleItemIndex == 0 && list.firstVisibleItemScrollOffset < 40 } }
+    val atTopState = remember(tab, list, homeScroll) {
+        derivedStateOf {
+            if (tab == Tab.Home) homeScroll.value < 40
+            else list.firstVisibleItemIndex == 0 && list.firstVisibleItemScrollOffset < 40
+        }
+    }
 
     BackHandler(enabled = !splashVisible && menuFor == null && qr == null && permissionIntent == null) {
         when {
             stack.isNotEmpty() -> stack.removeAt(stack.lastIndex)
             !tabBarFocused -> scope.launch {
-                list.animateScrollToItem(0)
+                if (tab == Tab.Home) homeScroll.animateScrollTo(0) else list.animateScrollToItem(0)
                 tabFocus.getValue(tab).requestFocus()
             }
             tab != Tab.Home || pendingTab.value != Tab.Home -> {
@@ -482,15 +479,14 @@ fun Root(app: XingXuanApp, initialSplash: Boolean = false) {
                 // Low-end: a flat fill is a single clear on the GPU; warm porcelain + subtle honey daylight wash otherwise.
                 .then(
                     if (Perf.lite) Modifier.background(Palette.bg)
-                    else Modifier.background(Palette.pageBrush).drawBehind {
-                        drawRect(
-                            Brush.radialGradient(
-                                0f to Palette.honeyBright.copy(alpha = 0.085f),
-                                1f to Color.Transparent,
-                                center = Offset(size.width * 0.14f, size.height * 0.06f),
-                                radius = size.width * 0.42f,
-                            ),
+                    else Modifier.background(Palette.pageBrush).drawWithCache {
+                        val wash = Brush.radialGradient(
+                            0f to Palette.honeyBright.copy(alpha = 0.085f),
+                            1f to Color.Transparent,
+                            center = Offset(size.width * 0.14f, size.height * 0.06f),
+                            radius = size.width * 0.42f,
                         )
+                        onDrawBehind { drawRect(wash) }
                     },
                 )
                 .onPreviewKeyEvent { e ->
@@ -532,7 +528,7 @@ fun Root(app: XingXuanApp, initialSplash: Boolean = false) {
                                         val l = lists.getValue(t)
                                         when (t) {
                                             Tab.GitHub -> GitHubFeaturedScreen(catalog, states, l)
-                                            Tab.Home -> DiscoverScreen(catalog, states, l)
+                                            Tab.Home -> DiscoverScreen(catalog, states, homeScroll)
                                             Tab.Charts -> ChartsScreen(catalog, states, l)
                                             Tab.Video -> SubCategoryTabScreen(catalog, states, l, setOf("video"), VIDEO_SUBS)
                                             Tab.Games -> SubCategoryTabScreen(catalog, states, l, setOf("game"), GAME_SUBS)
@@ -548,8 +544,10 @@ fun Root(app: XingXuanApp, initialSplash: Boolean = false) {
                   }
                     TabBar(
                         current = { pendingTab.value },
-                        visible = atTop || tabBarFocused,
-                        focusable = !covered && (atTop || tabBarFocused || tab == Tab.Search),
+                        atTop = { atTopState.value },
+                        tabBarFocused = tabBarFocused,
+                        covered = covered,
+                        isSearch = tab == Tab.Search,
                         requesters = tabFocus,
                         onFocusChanged = { tabBarFocused = it },
                         onFocusTab = { pendingTab.value = it },
@@ -733,12 +731,15 @@ fun categoryTitle(c: String) = when (c) {
 
 @Composable
 private fun TabBar(
-    current: () -> Tab, visible: Boolean, focusable: Boolean, requesters: Map<Tab, FocusRequester>,
+    current: () -> Tab, atTop: () -> Boolean, tabBarFocused: Boolean, covered: Boolean, isSearch: Boolean,
+    requesters: Map<Tab, FocusRequester>,
     onFocusChanged: (Boolean) -> Unit, onFocusTab: (Tab) -> Unit, onClickTab: (Tab) -> Unit, onDown: () -> Boolean,
 ) {
     val selected = current()
-    // Show/hide is read only in the layer block: sliding the bar never recomposes the tabs.
-    val shown = animateFloatAsState(if (visible) 1f else 0f, tween(260, easing = TvEase), label = "tabBar")
+    val visible = atTop() || tabBarFocused
+    val focusable = !covered && (visible || isSearch)
+    // Show/hide is read only in the layer block: sliding the bar never recomposes Root or the pages.
+    val shown = animateFloatAsState(if (visible) 1f else 0f, tween(220, easing = TvEase), label = "tabBar")
     var anyFocused by remember { mutableStateOf(false) }
     Box(
         Modifier.fillMaxWidth().padding(top = 44.dp).graphicsLayer {
@@ -872,7 +873,7 @@ private fun TabItem(
                 left = leftTarget
                 right = rightTarget
             }
-            .graphicsLayer { val s = 1f + 0.09f * p.value; scaleX = s; scaleY = s }
+            .graphicsLayer { val s = 1f + 0.12f * p.value; scaleX = s; scaleY = s }
             .tvClickable(onFocus = { focused = it; if (it) onFocused() }, onClick = onClick)
             .height(62.dp),
         contentAlignment = Alignment.Center,

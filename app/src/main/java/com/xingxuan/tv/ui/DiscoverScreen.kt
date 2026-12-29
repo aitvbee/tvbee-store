@@ -7,8 +7,10 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,6 +45,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -113,12 +116,15 @@ fun PageColumn(
 }
 
 @Composable
-fun DiscoverScreen(catalog: Catalog, states: Map<String, InstallState>, list: LazyListState) {
+fun DiscoverScreen(catalog: Catalog, states: Map<String, InstallState>, scroll: ScrollState) {
     val nav = LocalNav.current
+    val picks = remember(catalog) { catalog.apps(catalog.picks) }
     val ghApps = remember(catalog) {
         catalog.apps.filter { it.isGitHub }
             .sortedWith(compareByDescending<AppEntry> { it.id == "gentv" }.thenByDescending { it.stars })
     }
+    val ghTop10 = remember(ghApps) { ghApps.take(10) }
+    val collectionApps = remember(catalog) { catalog.collections.associate { it.id to catalog.apps(it.apps) } }
     val zndsCount = remember(catalog) { catalog.apps.count { !it.isGitHub } }
     val hotApps = remember(catalog) {
         catalog.apps.filter { !it.isGitHub && it.tier < 2 }
@@ -130,87 +136,133 @@ fun DiscoverScreen(catalog: Catalog, states: Map<String, InstallState>, list: La
             .sortedByDescending { it.release.publishedAt }
             .take(12)
     }
-    PageColumn(list) {
-        item("featured") { FeaturedCarousel(catalog, states, list) }
-        item("picks") {
-            Shelf("编辑精选", "大屏装机严选 · 热门影音、音乐、投屏与家庭好应用", sparkle = Palette.honey) {
-                items(catalog.apps(catalog.picks), key = { it.id }) { a ->
-                    AppTile(
-                        a, "picks/${a.id}",
-                        caption = a.subtitle,
-                        tag = if (a.isGitHub) "开源" else a.primaryBadge,
-                        badge = (states[a.id] as? InstallState.Installed)?.update == true,
-                    )
-                }
-            }
+    val chartShortcuts = remember {
+        listOf("热播总榜" to 0, "影音热榜" to 1, "音乐 K 歌榜" to 2, "效率工具榜" to 4, "GitHub 星标榜" to 5)
+    }
+    // Mount the 2 above-the-fold sections immediately for fast startup, then stage the remaining 7 sections
+    // 1 per idle frame so vertical scrolling never triggers mid-scroll LazyRow/AppTile composition stalls
+    // or disposes shelves when scrolling back up.
+    var mounted by remember { mutableIntStateOf(2) }
+    LaunchedEffect(Unit) {
+        while (mounted < 9) {
+            withFrameNanos { }
+            delay(50)
+            mounted += 1
         }
-        item("gh_spotlight") {
-            Shelf("社区星选", "开源无广告的大屏极客神器 · 按左键进入完整专区", sparkle = Palette.indigo) {
-                itemsIndexed(ghApps.take(10), key = { _, a -> a.id }) { i, a ->
-                    AppTile(
-                        a, "gh/${a.id}",
-                        caption = "★ ${formatStars(a.stars)} · ${a.subCategoryLabel}",
-                        rank = i + 1,
-                        tag = "GitHub",
-                        badge = (states[a.id] as? InstallState.Installed)?.update == true,
-                    )
-                }
-            }
-        }
-        item("collections") {
-            Shelf("专题合集", "${catalog.collections.size} 个场景打包，一次装齐", gap = 48.dp) {
-                items(catalog.collections, key = { it.id }) { c ->
-                    val k = "collection/${c.id}"
-                    Box(Modifier.returnFocus(k)) {
-                        CollectionCard(c, catalog.apps(c.apps)) { nav.returnFocus = k; nav.open(Route.CollectionList(c.id)) }
+    }
+    val pageSpec = remember { PivotBringIntoView(0.3f) }
+    val scope = rememberCoroutineScope()
+    val scroller = remember(scroll) { PageScroller(scroll, scope) }
+    scroller.spec = pageSpec
+    val itemModifier = remember(scroller) { PageScrollElement(scroller) }
+    val firstItemModifier = remember(scroller) { PageScrollElement(scroller, first = true) }
+    val atTopState = remember(scroll) { derivedStateOf { scroll.value < 40 } }
+
+    CompositionLocalProvider(LocalBringIntoViewSpec provides pageSpec) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .onPlaced { scroller.viewport = it }
+                .verticalScroll(scroll)
+                .padding(top = 172.dp, bottom = 140.dp),
+        ) {
+            Box(firstItemModifier) { FeaturedCarousel(catalog, states, atTop = { atTopState.value }) }
+            if (mounted >= 2) {
+                Box(itemModifier) {
+                    Shelf("编辑精选", "大屏装机严选 · 热门影音、音乐、投屏与家庭好应用", sparkle = Palette.honey) {
+                        items(picks, key = { it.id }, contentType = { "app_tile" }) { a ->
+                            AppTile(
+                                a, "picks/${a.id}",
+                                caption = a.subtitle,
+                                tag = if (a.isGitHub) "开源" else a.primaryBadge,
+                                badge = (states[a.id] as? InstallState.Installed)?.update == true,
+                            )
+                        }
                     }
                 }
             }
-        }
-        item("charts_bar") {
-            Column(Modifier.fillMaxWidth().graphicsLayer().padding(top = 12.dp, bottom = 8.dp)) {
-                SectionTitle("榜单直达", "热播总榜、细分人气榜与 GitHub 开源星标 · 右滑顶栏进入完整「排行」")
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 120.dp).padding(top = 24.dp),
-                    horizontalArrangement = Arrangement.spacedBy(20.dp),
-                ) {
-                    listOf("热播总榜" to 0, "影音热榜" to 1, "音乐 K 歌榜" to 2, "效率工具榜" to 4, "GitHub 星标榜" to 5).forEach { (label, m) ->
-                        PillButton(label, height = 58.dp) { nav.open(Route.Charts(m)) }
+            if (mounted >= 3) {
+                Box(itemModifier) {
+                    Shelf("社区星选", "开源无广告的大屏极客神器 · 按左键进入完整专区", sparkle = Palette.indigo) {
+                        itemsIndexed(ghTop10, key = { _, a -> a.id }, contentType = { _, _ -> "app_tile" }) { i, a ->
+                            AppTile(
+                                a, "gh/${a.id}",
+                                caption = "★ ${formatStars(a.stars)} · ${a.subCategoryLabel}",
+                                rank = i + 1,
+                                tag = "GitHub",
+                                badge = (states[a.id] as? InstallState.Installed)?.update == true,
+                            )
+                        }
                     }
                 }
             }
-        }
-        item("hot") {
-            Shelf("全站热门", "大屏装机热度排行") {
-                itemsIndexed(hotApps, key = { _, a -> a.id }) { i, a ->
-                    AppTile(
-                        a, "hot/${a.id}",
-                        caption = if (a.isGitHub) "★ ${formatStars(a.stars)} · ${a.subCategoryLabel}" else "${a.subCategoryLabel} · ${a.subtitle.take(9)}",
-                        rank = i + 1,
-                        tag = if (a.isGitHub) "开源" else null,
-                        badge = (states[a.id] as? InstallState.Installed)?.update == true,
+            if (mounted >= 4) {
+                Box(itemModifier) {
+                    Shelf("专题合集", "${catalog.collections.size} 个场景打包，一次装齐", gap = 48.dp) {
+                        items(catalog.collections, key = { it.id }, contentType = { "collection" }) { c ->
+                            val k = "collection/${c.id}"
+                            Box(Modifier.returnFocus(k)) {
+                                CollectionCard(c, collectionApps[c.id].orEmpty()) { nav.returnFocus = k; nav.open(Route.CollectionList(c.id)) }
+                            }
+                        }
+                    }
+                }
+            }
+            if (mounted >= 5) {
+                Box(itemModifier) {
+                    Column(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp)) {
+                        SectionTitle("榜单直达", "热播总榜、细分人气榜与 GitHub 开源星标 · 右滑顶栏进入完整「排行」")
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 120.dp).padding(top = 24.dp),
+                            horizontalArrangement = Arrangement.spacedBy(20.dp),
+                        ) {
+                            chartShortcuts.forEach { (label, m) ->
+                                PillButton(label, height = 58.dp) { nav.open(Route.Charts(m)) }
+                            }
+                        }
+                    }
+                }
+            }
+            if (mounted >= 6) {
+                Box(itemModifier) {
+                    Shelf("全站热门", "大屏装机热度排行") {
+                        itemsIndexed(hotApps, key = { _, a -> a.id }, contentType = { _, _ -> "app_tile" }) { i, a ->
+                            AppTile(
+                                a, "hot/${a.id}",
+                                caption = if (a.isGitHub) "★ ${formatStars(a.stars)} · ${a.subCategoryLabel}" else "${a.subCategoryLabel} · ${a.subtitle.take(9)}",
+                                rank = i + 1,
+                                tag = if (a.isGitHub) "开源" else null,
+                                badge = (states[a.id] as? InstallState.Installed)?.update == true,
+                            )
+                        }
+                    }
+                }
+            }
+            if (mounted >= 7) {
+                Box(itemModifier) {
+                    Shelf("最近更新", "全站应用持续同步更新") {
+                        items(recent, key = { it.id }, contentType = { "app_tile" }) { a ->
+                            AppTile(
+                                a, "recent/${a.id}",
+                                caption = "${timeAgo(a.release.publishedAt)} · ${a.release.tag.take(16)}",
+                                tag = if (a.isGitHub) "开源" else null,
+                                badge = (states[a.id] as? InstallState.Installed)?.update == true,
+                            )
+                        }
+                    }
+                }
+            }
+            if (mounted >= 8) {
+                Box(itemModifier) { CategoryRow(catalog) }
+            }
+            if (mounted >= 9) {
+                Box(itemModifier) {
+                    Txt(
+                        "共收录 ${catalog.apps.size} 款电视应用（含 ${ghApps.size} 款 GitHub 开源精选与 $zndsCount 款来源网络收集应用）· 开源安装包走高速镜像分发并自动校验 SHA-256",
+                        ts(22, 400, Palette.tertiary), Modifier.fillMaxWidth().padding(top = 70.dp).padding(horizontal = 120.dp),
                     )
                 }
             }
-        }
-        item("recent") {
-            Shelf("最近更新", "全站应用持续同步更新") {
-                items(recent, key = { it.id }) { a ->
-                    AppTile(
-                        a, "recent/${a.id}",
-                        caption = "${timeAgo(a.release.publishedAt)} · ${a.release.tag.take(16)}",
-                        tag = if (a.isGitHub) "开源" else null,
-                        badge = (states[a.id] as? InstallState.Installed)?.update == true,
-                    )
-                }
-            }
-        }
-        item("categories") { CategoryRow(catalog) }
-        item("footer") {
-            Txt(
-                "共收录 ${catalog.apps.size} 款电视应用（含 ${ghApps.size} 款 GitHub 开源精选与 $zndsCount 款来源网络收集应用）· 开源安装包走高速镜像分发并自动校验 SHA-256",
-                ts(22, 400, Palette.tertiary), Modifier.fillMaxWidth().padding(top = 70.dp).padding(horizontal = 120.dp),
-            )
         }
     }
 }
@@ -345,14 +397,13 @@ private fun FilterPillBar(
 }
 
 @Composable
-private fun FeaturedCarousel(catalog: Catalog, states: Map<String, InstallState>, page: LazyListState) {
+private fun FeaturedCarousel(catalog: Catalog, states: Map<String, InstallState>, atTop: () -> Boolean) {
     val nav = LocalNav.current
     val entry = LocalEntryFocus.current
     val features = remember(catalog, states) {
         val pool = catalog.featured.mapNotNull { f -> catalog.app(f.app)?.let { f to it } }
-        val uninstalled = pool.filter { (_, app) ->
-            states[app.id] !is InstallState.Installed && !nav.installs.isInstalled(app)
-        }
+        // Use in-memory install states instead of synchronous PackageManager Binder IPC on the UI thread.
+        val uninstalled = pool.filter { (_, app) -> states[app.id] !is InstallState.Installed }
         // Exclude locally installed apps and pick up to 5 from the Hero pool; fall back to pool.take(5) if all are installed.
         (if (uninstalled.isNotEmpty()) uninstalled else pool).take(5)
     }
@@ -372,11 +423,11 @@ private fun FeaturedCarousel(catalog: Catalog, states: Map<String, InstallState>
 
         // Auto-advance like the App Store while the carousel isn't being browsed — and only while the page
         // sits at the top, so a carousel scroll never competes with the user scrolling the shelves below.
-        val atTop by remember { derivedStateOf { page.firstVisibleItemIndex == 0 && page.firstVisibleItemScrollOffset < 40 } }
+        val isAtTop = atTop()
         // …and only while the page is on screen (tab pages are kept alive in the background).
         val pageActive = LocalPageActive.current
-        LaunchedEffect(focused, atTop, pageActive, n) {
-            while (!focused && atTop && pageActive && n > 1) {
+        LaunchedEffect(focused, isAtTop, pageActive, n) {
+            while (!focused && isAtTop && pageActive && n > 1) {
                 delay(7000)
                 index += 1
                 row.animateScrollToItem(index)
@@ -415,14 +466,16 @@ private fun FeaturedCarousel(catalog: Catalog, states: Map<String, InstallState>
 @Composable
 private fun CategoryRow(catalog: Catalog) {
     val nav = LocalNav.current
-    val items = listOf(
-        Triple("github", Tab.GitHub, catalog.apps.count { it.isGitHub }),
-        Triple("video", Tab.Video, catalog.apps.count { !it.isGitHub && it.category == "video" }),
-        Triple("game", Tab.Games, catalog.apps.count { !it.isGitHub && it.category == "game" }),
-        Triple("tool", Tab.Tools, catalog.apps.count { !it.isGitHub && it.category in setOf("tool", "launcher", "screensaver") }),
-        Triple("family", Tab.Family, catalog.apps.count { !it.isGitHub && it.category == "family" }),
-    )
-    Column(Modifier.fillMaxWidth().graphicsLayer().padding(top = 20.dp)) {
+    val items = remember(catalog) {
+        listOf(
+            Triple("github", Tab.GitHub, catalog.apps.count { it.isGitHub }),
+            Triple("video", Tab.Video, catalog.apps.count { !it.isGitHub && it.category == "video" }),
+            Triple("game", Tab.Games, catalog.apps.count { !it.isGitHub && it.category == "game" }),
+            Triple("tool", Tab.Tools, catalog.apps.count { !it.isGitHub && it.category in setOf("tool", "launcher", "screensaver") }),
+            Triple("family", Tab.Family, catalog.apps.count { !it.isGitHub && it.category == "family" }),
+        )
+    }
+    Column(Modifier.fillMaxWidth().padding(top = 20.dp)) {
         SectionTitle("全部类别")
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 120.dp).padding(top = 30.dp),
@@ -493,22 +546,25 @@ fun androidx.compose.foundation.lazy.LazyListScope.tileGrid(
     entry: Boolean = true,
     onClick: ((AppEntry, String) -> Unit)? = null,
 ) {
-    apps.chunked(cols).forEachIndexed { r, rowApps ->
-        item("$keyPrefix/row$r") {
-            Row(
-                Modifier.fillMaxWidth().graphicsLayer().padding(start = startPad.dp, top = 30.dp, bottom = 26.dp),
-                horizontalArrangement = Arrangement.spacedBy(48.dp),
-            ) {
-                val entryReq = LocalEntryFocus.current
-                rowApps.forEachIndexed { c, a ->
-                    val k = "$keyPrefix/${a.id}"
-                    AppTile(
-                        a, k, width = width.dp, caption = caption(a),
-                        rank = if (rank) r * cols + c + 1 else null, badge = badge(a), tag = tag(a),
-                        modifier = if (entry && r == 0 && c == 0) Modifier.focusRequester(entryReq) else Modifier,
-                        onClick = onClick?.let { fn -> { fn(a, k) } },
-                    )
-                }
+    val rowCount = (apps.size + cols - 1) / cols
+    items(rowCount, key = { r -> "$keyPrefix/row$r" }, contentType = { "grid_row" }) { r ->
+        val start = r * cols
+        val end = minOf(start + cols, apps.size)
+        Row(
+            Modifier.fillMaxWidth().padding(start = startPad.dp, top = 30.dp, bottom = 26.dp),
+            horizontalArrangement = Arrangement.spacedBy(48.dp),
+        ) {
+            val entryReq = LocalEntryFocus.current
+            for (i in start until end) {
+                val c = i - start
+                val a = apps[i]
+                val k = "$keyPrefix/${a.id}"
+                AppTile(
+                    a, k, width = width.dp, caption = caption(a),
+                    rank = if (rank) i + 1 else null, badge = badge(a), tag = tag(a),
+                    modifier = if (entry && r == 0 && c == 0) Modifier.focusRequester(entryReq) else Modifier,
+                    onClick = onClick?.let { fn -> { fn(a, k) } },
+                )
             }
         }
     }

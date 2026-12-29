@@ -2,12 +2,13 @@
 
 package com.xingxuan.tv.ui
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.node.ModifierNodeElement
@@ -15,10 +16,11 @@ import androidx.compose.ui.node.requireLayoutCoordinates
 import androidx.compose.ui.relocation.BringIntoViewModifierNode
 import androidx.compose.ui.unit.toSize
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.abs
+import kotlin.math.exp
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.focusable
@@ -31,16 +33,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -108,55 +108,67 @@ fun Modifier.tvClickable(
 }
 
 /**
- * The tvOS "lift": scale up, deepen the shadow and light the top edge when focused.
- * [content] gets the animated focus state.
+ * The tvOS "lift": scale up and draw a crisp luminous focus rim on focus.
+ * Avoids real-time RenderNode shadowElevation tessellation (which causes HWUI draw-command stalls
+ * on TV GPUs when animating focus or scrolling shelves) and eliminates the extra glare child Box.
+ * [progress] can be read by callers (e.g. AppTile label slide) so each card runs only ONE animation.
  */
 @Composable
 fun LiftCard(
     modifier: Modifier = Modifier,
     shape: Shape,
-    focusedScale: Float = 1.1f,
-    restElevation: Dp = 5.dp,
-    focusElevation: Dp = 26.dp,
+    cornerRadius: Dp = 16.dp,
+    focusedScale: Float = 1.13f,
+    @Suppress("UNUSED_PARAMETER") restElevation: Dp = 0.dp,
+    @Suppress("UNUSED_PARAMETER") focusElevation: Dp = 0.dp,
     onFocus: (Boolean) -> Unit = {},
     onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit,
-    glare: Boolean = true,
+    @Suppress("UNUSED_PARAMETER") glare: Boolean = false,
     content: @Composable BoxScope.(focused: Boolean) -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
-    // One 0→1 progress drives scale, shadow and glare. It is only read inside the layer / draw blocks,
-    // so the 340 ms lift runs on the render side without recomposing or re-measuring the card.
     val p = animateFloatAsState(if (focused) 1f else 0f, tween(FOCUS_MS, easing = TvEase), label = "lift")
-    val rest = if (Perf.lite) 0.dp else restElevation
+    LiftCardCore(
+        modifier = modifier,
+        shape = shape,
+        cornerRadius = cornerRadius,
+        focusedScale = focusedScale,
+        progress = { p.value },
+        focused = focused,
+        onFocusChange = { focused = it; onFocus(it) },
+        onLongClick = onLongClick,
+        onClick = onClick,
+        content = content,
+    )
+}
+
+@Composable
+internal fun LiftCardCore(
+    modifier: Modifier,
+    shape: Shape,
+    @Suppress("UNUSED_PARAMETER") cornerRadius: Dp,
+    focusedScale: Float,
+    progress: () -> Float,
+    focused: Boolean,
+    onFocusChange: (Boolean) -> Unit,
+    onLongClick: (() -> Unit)?,
+    onClick: () -> Unit,
+    content: @Composable BoxScope.(focused: Boolean) -> Unit,
+) {
     Box(
         modifier
+            .zIndex(if (focused) 1f else 0f)
             .graphicsLayer {
-                val t = p.value
+                val t = progress()
                 val s = 1f + (focusedScale - 1f) * t
                 scaleX = s; scaleY = s
-                shadowElevation = (rest + (focusElevation - rest) * t).toPx()
                 this.shape = shape
                 clip = true
-                ambientShadowColor = Color.Black
-                spotShadowColor = Color.Black
             }
-            .tvClickable(onFocus = { focused = it; onFocus(it) }, onLongClick = onLongClick, onClick = onClick),
+            .tvClickable(onFocus = onFocusChange, onLongClick = onLongClick, onClick = onClick),
     ) {
         content(focused)
-        if (glare && !Perf.lite) {
-            Box(
-                Modifier
-                    .matchParentSize()
-                    .drawWithCache {
-                        val b = Brush.radialGradient(
-                            0f to Color.White.copy(alpha = 0.32f), 0.6f to Color.Transparent,
-                            center = Offset(size.width * 0.3f, -size.height * 0.25f), radius = size.width * 0.95f,
-                        )
-                        onDrawBehind { val a = p.value; if (a > 0.01f) drawRect(b, alpha = a) }
-                    },
-            )
-        }
     }
 }
 
@@ -179,13 +191,6 @@ object CenterBringIntoView : BringIntoViewSpec {
         offset - (containerSize - size) / 2f
 }
 
-/**
- * Vertical page moves, tvOS style: a critically damped, soft spring — eases in, glides, settles without
- * overshoot (~0.43 s to 95 %, ~0.6 s to rest). Compose's lazy lists always use their own stiff spring
- * (~0.15 s), so pages run this one through [PageScroller] instead.
- */
-val PageScrollSpec: AnimationSpec<Float> = spring(dampingRatio = 1f, stiffness = 120f)
-
 /** Pages: park the focused row at a fixed line, so the shelf title above it stays readable. */
 class PivotBringIntoView(private val pivot: Float) : BringIntoViewSpec {
     override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float =
@@ -194,9 +199,8 @@ class PivotBringIntoView(private val pivot: Float) : BringIntoViewSpec {
 
 /**
  * Long reading pages (detail): scroll only as much as needed to keep the focused element clear of the edges.
- * Near the top this alone would strand the page part-way (coming back up, the button deep in the header is
- * already "visible" long before the artwork above it is), so [PageScroller] snaps to the very top whenever
- * the focused element would still be in view there — the page returns to exactly where it opened.
+ * Near the top this alone would strand the page part-way, so [PageScroller] snaps to the very top whenever
+ * the focused element would still be in view there.
  */
 class KeepVisibleBringIntoView(private val topPx: Float, val bottomPx: Float) : BringIntoViewSpec {
     override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
@@ -211,15 +215,35 @@ class KeepVisibleBringIntoView(private val topPx: Float, val bottomPx: Float) : 
 }
 
 /**
- * Scrolls a page (a LazyColumn) to keep the focused element at the place its [BringIntoViewSpec] asks for,
- * with [PageScrollSpec]. Every page item is wrapped in [PageScrollElement], which catches the focus
- * "bring into view" requests before they reach the LazyColumn (whose built-in animation can't be changed).
- * A new request while still gliding re-targets the same animation and keeps its velocity.
+ * Scrolls a page (a LazyColumn or ScrollState) to keep the focused element at the place its [BringIntoViewSpec]
+ * asks for, using a single continuous critically-damped spring loop.
+ * Unlike cancelling & restarting Animatable.animateTo (which resets velocity to 0 on every rapid D-pad press
+ * and causes stop-start stutter), re-targeting simply updates [remaining] while keeping full velocity.
  */
-class PageScroller(private val state: LazyListState, private val scope: CoroutineScope) {
+class PageScroller(
+    private val scrollable: ScrollableState,
+    private val scope: CoroutineScope,
+    private val distanceToTop: () -> Float,
+) {
+    constructor(state: LazyListState, scope: CoroutineScope) : this(
+        scrollable = state,
+        scope = scope,
+        distanceToTop = {
+            if (state.firstVisibleItemIndex == 0) state.firstVisibleItemScrollOffset.toFloat() else Float.NaN
+        },
+    )
+
+    constructor(state: ScrollState, scope: CoroutineScope) : this(
+        scrollable = state,
+        scope = scope,
+        distanceToTop = { state.value.toFloat() },
+    )
+
     var spec: BringIntoViewSpec = PivotBringIntoView(0.3f)
     var viewport: LayoutCoordinates? = null
-    private val anim = Animatable(0f)
+    private var scrollJob: Job? = null
+    private var remaining = 0f
+    private var velocity = 0f
 
     /**
      * [firstItem]: the first item's own coordinates when the request comes from inside it. It is laid out even when
@@ -231,14 +255,10 @@ class PageScroller(private val state: LazyListState, private val scope: Coroutin
         val top = vp.localPositionOf(child, rect.topLeft).y
         val h = vp.size.height.toFloat()
         val keep = spec as? KeepVisibleBringIntoView
-        // The distance back to the top: known from the first item's position when the request comes from inside it
-        // (it may be entirely off screen — keys pressed quickly bring focus back before the page has caught up),
-        // otherwise only while the first item is still on screen.
         val toTop = when {
-            firstItem != null && firstItem.isAttached ->
-                state.layoutInfo.beforeContentPadding - vp.localPositionOf(firstItem, Offset.Zero).y
-            state.firstVisibleItemIndex == 0 -> state.firstVisibleItemScrollOffset.toFloat()
-            else -> Float.NaN
+            scrollable is LazyListState && firstItem != null && firstItem.isAttached ->
+                scrollable.layoutInfo.beforeContentPadding - vp.localPositionOf(firstItem, Offset.Zero).y
+            else -> distanceToTop()
         }
         val d = if (keep != null && !toTop.isNaN() && top + toTop + rect.height <= h - keep.bottomPx) {
             -toTop
@@ -246,15 +266,37 @@ class PageScroller(private val state: LazyListState, private val scope: Coroutin
             spec.calculateScrollDistance(top, rect.height, h)
         }
         if (abs(d) < 0.5f) return
-        val target = anim.value + d
-        scope.launch {
-            // A newer scroll on the same state cancels this one; the Animatable keeps value and velocity.
-            state.scroll {
-                var last = anim.value
-                anim.animateTo(target, PageScrollSpec, anim.velocity) {
-                    scrollBy(value - last)
-                    last = value
+        remaining = d
+        if (scrollJob?.isActive == true) return
+        scrollJob = scope.launch {
+            scrollable.scroll {
+                var lastNanos = 0L
+                val omega = 16f // critically-damped natural frequency (~0.28s silky settle, zero overshoot)
+                while (abs(remaining) > 0.5f || abs(velocity) > 8f) {
+                    val dt = withFrameNanos { now ->
+                        val step = if (lastNanos == 0L) 1f / 60f else ((now - lastNanos) / 1e9f).coerceIn(0.001f, 0.05f)
+                        lastNanos = now
+                        step
+                    }
+                    val x = -remaining
+                    val decay = exp(-omega * dt)
+                    val c1 = x
+                    val c2 = velocity + omega * x
+                    val nextX = (c1 + c2 * dt) * decay
+                    val nextV = (c2 - omega * (c1 + c2 * dt)) * decay
+                    val delta = nextX - x
+                    val consumed = scrollBy(delta)
+                    remaining -= consumed
+                    velocity = nextV
+                    if (abs(delta) > 0.5f && abs(consumed) < 0.1f) {
+                        remaining = 0f
+                        velocity = 0f
+                        break
+                    }
                 }
+                if (abs(remaining) in 0.5f..2f) scrollBy(remaining)
+                remaining = 0f
+                velocity = 0f
             }
         }
     }

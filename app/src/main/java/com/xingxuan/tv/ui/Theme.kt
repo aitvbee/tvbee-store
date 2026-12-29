@@ -65,9 +65,9 @@ object Perf {
     @Volatile var lite: Boolean = false
 }
 
-/** tvOS-like focus motion: quick start, long soft settle. */
+/** tvOS-like focus motion: quick start, crisp settle (220ms keeps rapid D-pad browsing snappy). */
 val TvEase = CubicBezierEasing(0.2f, 0.9f, 0.25f, 1f)
-const val FOCUS_MS = 340
+const val FOCUS_MS = 220
 
 private fun geist(w: Int) = Font(R.font.geist, FontWeight(w), variationSettings = FontVariation.Settings(FontVariation.weight(w)))
 
