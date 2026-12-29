@@ -7,6 +7,13 @@
     <!-- 从 GitHub Releases 下载 APK 后交给系统安装 -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+    <!-- Android 9 及以下部分电视（如 TCL）系统安装器不接受 content://，需将 APK 落盘公共下载目录后以 file:// 交包 -->
+    <uses-permission
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="28" />
+    <uses-permission
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="28" />
     <!-- 判断应用是否已安装、读取版本号 -->
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
     <!-- 友盟 SDK 会合并进广告 ID / OAID 权限；统计用不到，去掉 -->

@@ -1,5 +1,6 @@
 package com.xingxuan.tv.install
 
+import android.Manifest
 import android.content.ActivityNotFoundException
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
@@ -14,9 +15,12 @@ import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.Environment
+import android.os.StrictMode
 import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
+import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import com.xingxuan.tv.data.Abi
 import com.xingxuan.tv.data.ApkAsset
@@ -60,6 +64,7 @@ sealed interface InstallState {
 /** One-off things the UI must do on our behalf (they need an Activity). */
 sealed interface InstallEvent {
     data class NeedsUnknownSourcesPermission(val intent: Intent) : InstallEvent
+    data class NeedsStoragePermission(val appId: String) : InstallEvent
     data class Message(val text: String) : InstallEvent
 }
 
@@ -87,6 +92,7 @@ class InstallManager(
     private val sessionToApp = mutableMapOf<Int, String>()
     private val activeSessionByApp = java.util.concurrent.ConcurrentHashMap<String, Int>()
     private val pendingApks = java.util.concurrent.ConcurrentHashMap<String, File>()
+    private val pendingStorageFallbacks = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
     private val sessionWatchdogs = java.util.concurrent.ConcurrentHashMap<String, Job>()
     private val awaitingConfirmationReturn = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     private val confirmReturnJobs = java.util.concurrent.ConcurrentHashMap<String, Job>()
@@ -100,10 +106,16 @@ class InstallManager(
             addDataScheme("package")
         }
         registerLocalReceiver(object : BroadcastReceiver() {
-            override fun onReceive(c: Context, i: Intent) = refreshAll()
+            override fun onReceive(c: Context, i: Intent) {
+                if (i.action == Intent.ACTION_PACKAGE_ADDED || i.action == Intent.ACTION_PACKAGE_REPLACED) {
+                    cleanupStalePublicApks(forcePackage = i.data?.schemeSpecificPart)
+                }
+                refreshAll()
+            }
         }, filter)
         scope.launch { catalog.catalog.collect { refreshAll() } }
         scope.launch { self.collect { refreshAll() } }
+        scope.launch(Dispatchers.IO) { cleanupStalePublicApks() }
         // Session results come back through a receiver registered at runtime: some TV ROMs (Dangbei)
         // drop broadcasts aimed at manifest-declared receivers ("skip broadcast").
         registerLocalReceiver(object : BroadcastReceiver() {
@@ -285,8 +297,32 @@ class InstallManager(
         jobs.remove(app.id)?.cancel()
         cancelSessionTracking(app.id, abandon = true)
         pendingApks.remove(app.id)
+        pendingStorageFallbacks.remove(app.id)
         apkDir.listFiles()?.filter { it.name.startsWith("${app.id}-") && it.name.endsWith(".part") }?.forEach { it.delete() }
         set(app.id, baseState(app))
+    }
+
+    /**
+     * Called by the Activity after requesting [Manifest.permission.WRITE_EXTERNAL_STORAGE] on API <= 28
+     * for legacy file:// installation (Issue #3: TCL Android 9 rejects content:// URIs).
+     */
+    fun onStoragePermissionResult(appId: String, granted: Boolean) {
+        val isSelf = pendingStorageFallbacks.remove(appId) ?: return
+        val app = appById(appId) ?: return
+        val apk = pendingApks.remove(appId)
+        if (apk == null || !apk.exists()) {
+            set(appId, baseState(app))
+            return
+        }
+        scope.launch(Dispatchers.IO) {
+            launchSystemInstaller(
+                app = app,
+                apk = apk,
+                isSelfUpdate = isSelf,
+                preferFileUri = granted && Build.VERSION.SDK_INT <= Build.VERSION_CODES.P,
+                allowStoragePrompt = false,
+            )
+        }
     }
 
     private fun needsUnknownSourcesPermission(): Boolean = try {
@@ -363,6 +399,14 @@ class InstallManager(
                 pendingApks[app.id] = apk
                 if (app.packageName == context.packageName) {
                     installSelf(app, apk)
+                } else if (preferLegacyFileUriInstaller()) {
+                    launchSystemInstaller(
+                        app = app,
+                        apk = apk,
+                        isSelfUpdate = false,
+                        preferFileUri = true,
+                        allowStoragePrompt = true,
+                    )
                 } else {
                     set(app.id, InstallState.Installing)
                     commitSession(app, apk)
@@ -545,7 +589,13 @@ class InstallManager(
             if (e is CancellationException) throw e
             if (!committed && id >= 0) abandonSession(id, app.id)
             Log.w(TAG, "commitSession failed for ${app.id}, falling back to system installer", e)
-            launchSystemInstaller(app, apk)
+            launchSystemInstaller(
+                app = app,
+                apk = apk,
+                isSelfUpdate = false,
+                preferFileUri = Build.VERSION.SDK_INT <= Build.VERSION_CODES.P,
+                allowStoragePrompt = Build.VERSION.SDK_INT <= Build.VERSION_CODES.P,
+            )
         }
     }
 
@@ -576,11 +626,45 @@ class InstallManager(
      */
     private fun installSelf(app: AppEntry, apk: File) {
         analytics.event("self_update_install", mapOf("version" to app.release.tag))
-        launchSystemInstaller(app, apk)
+        launchSystemInstaller(
+            app = app,
+            apk = apk,
+            isSelfUpdate = true,
+            preferFileUri = Build.VERSION.SDK_INT <= Build.VERSION_CODES.P && (preferLegacyFileUriInstaller() || hasLegacyStoragePermission()),
+            allowStoragePrompt = preferLegacyFileUriInstaller(),
+        )
     }
 
-    private fun launchSystemInstaller(app: AppEntry, apk: File) {
-        val launched = startContentUriInstaller(apk)
+    private fun launchSystemInstaller(
+        app: AppEntry,
+        apk: File,
+        isSelfUpdate: Boolean,
+        preferFileUri: Boolean,
+        allowStoragePrompt: Boolean,
+    ) {
+        if (preferFileUri && Build.VERSION.SDK_INT <= Build.VERSION_CODES.P && !hasLegacyStoragePermission()) {
+            if (allowStoragePrompt) {
+                pendingApks[app.id] = apk
+                pendingStorageFallbacks[app.id] = isSelfUpdate
+                jobs.remove(app.id)
+                set(app.id, baseState(app))
+                _events.tryEmit(InstallEvent.NeedsStoragePermission(app.id))
+                return
+            }
+        }
+
+        val stagedPublicApk = if (preferFileUri && Build.VERSION.SDK_INT <= Build.VERSION_CODES.P && hasLegacyStoragePermission()) {
+            stageApkToPublicDownloads(app, apk)
+        } else {
+            null
+        }
+
+        val launched = if (stagedPublicApk != null) {
+            startFileUriInstaller(stagedPublicApk) || startContentUriInstaller(apk)
+        } else {
+            startContentUriInstaller(apk)
+        }
+
         jobs.remove(app.id)
         pendingApks.remove(app.id)
         if (launched) {
@@ -607,6 +691,63 @@ class InstallManager(
             androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.files", apk)
         }.getOrNull() ?: return false
         return startVerifiedSystemInstaller(uri, grantReadPermission = true)
+    }
+
+    private fun startFileUriInstaller(publicApk: File): Boolean {
+        val uri = Uri.fromFile(publicApk)
+        return allowingFileUriExposure { startVerifiedSystemInstaller(uri, grantReadPermission = false) }
+    }
+
+    private inline fun <T> allowingFileUriExposure(block: () -> T): T {
+        val previous = StrictMode.getVmPolicy()
+        StrictMode.setVmPolicy(StrictMode.VmPolicy.Builder().build())
+        return try {
+            block()
+        } finally {
+            StrictMode.setVmPolicy(previous)
+        }
+    }
+
+    private fun hasLegacyStoragePermission(): Boolean =
+        Build.VERSION.SDK_INT > Build.VERSION_CODES.P ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
+
+    @Suppress("DEPRECATION")
+    private fun publicApkDir(): File? {
+        if (Build.VERSION.SDK_INT > Build.VERSION_CODES.P) return null
+        val downloads = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS) ?: return null
+        val dir = File(downloads, PUBLIC_APK_SUBDIR)
+        return if (dir.exists() || dir.mkdirs()) dir else null
+    }
+
+    private fun stageApkToPublicDownloads(app: AppEntry, apk: File): File? = runCatching {
+        val dir = publicApkDir() ?: return null
+        val safeId = app.id.filter { it.isLetterOrDigit() || it == '_' || it == '-' }.ifEmpty { "app" }
+        dir.listFiles()?.filter { it.name.startsWith("$safeId-") && it.name.endsWith(".apk") }?.forEach { it.delete() }
+        val target = File(dir, "$safeId-${apk.name.substringAfterLast('-').ifEmpty { "install.apk" }}")
+        val tmp = File(dir, "${target.name}.tmp")
+        apk.inputStream().use { input -> tmp.outputStream().use { output -> input.copyTo(output, 256 * 1024) } }
+        if (target.exists()) target.delete()
+        if (!tmp.renameTo(target)) {
+            tmp.delete()
+            return null
+        }
+        target.setReadable(true, false)
+        target
+    }.onFailure { Log.w(TAG, "stageApkToPublicDownloads failed for ${app.id}", it) }.getOrNull()
+
+    private fun cleanupStalePublicApks(forcePackage: String? = null) {
+        if (Build.VERSION.SDK_INT > Build.VERSION_CODES.P || !hasLegacyStoragePermission()) return
+        runCatching {
+            val dir = publicApkDir() ?: return
+            val cutoff = System.currentTimeMillis() - PUBLIC_APK_MAX_AGE_MS
+            dir.listFiles()?.forEach { f ->
+                val isStale = f.lastModified() < cutoff || f.name.endsWith(".tmp")
+                val matchesInstalled = forcePackage != null && f.name.endsWith(".apk") &&
+                    runCatching { pm.getPackageArchiveInfo(f.path, 0)?.packageName == forcePackage }.getOrDefault(false)
+                if (isStale || matchesInstalled) f.delete()
+            }
+        }
     }
 
     private data class InstallerCandidate(
@@ -706,7 +847,15 @@ class InstallManager(
             return
         }
         Log.i(TAG, "falling back from PackageInstaller session to system installer for ${app.id}: $reason")
-        scope.launch(Dispatchers.IO) { launchSystemInstaller(app, apk) }
+        scope.launch(Dispatchers.IO) {
+            launchSystemInstaller(
+                app = app,
+                apk = apk,
+                isSelfUpdate = false,
+                preferFileUri = Build.VERSION.SDK_INT <= Build.VERSION_CODES.P,
+                allowStoragePrompt = Build.VERSION.SDK_INT <= Build.VERSION_CODES.P,
+            )
+        }
     }
 
     /** Called by the runtime install result receiver. */
@@ -756,7 +905,8 @@ class InstallManager(
             }
             else -> {
                 val retryOnScreen = status == PackageInstaller.STATUS_FAILURE ||
-                    status == PackageInstaller.STATUS_FAILURE_BLOCKED
+                    status == PackageInstaller.STATUS_FAILURE_BLOCKED ||
+                    (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P && status == PackageInstaller.STATUS_FAILURE_INVALID)
                 if (retryOnScreen && pendingApks[appId]?.exists() == true) {
                     fallbackFromSession(app, sessionId, "session_failure_$status")
                     return
@@ -819,10 +969,24 @@ class InstallManager(
     companion object {
         private const val TAG = "Install"
         private const val APK_MIME = "application/vnd.android.package-archive"
+        private const val PUBLIC_APK_SUBDIR = "TVBee"
+        private const val PUBLIC_APK_MAX_AGE_MS = 60L * 60 * 1000
         private const val SESSION_HANDOFF_TIMEOUT_MS = 15_000L
         private const val CONFIRM_RETURN_GRACE_MS = 600L
         const val PREFS = "install"
         const val EXTRA_APP_ID = "app_id"
         const val ACTION_INSTALL_RESULT = "com.xingxuan.tv.INSTALL_RESULT"
+
+        internal fun preferLegacyFileUriInstaller(
+            sdkInt: Int = Build.VERSION.SDK_INT,
+            manufacturer: String = Build.MANUFACTURER.orEmpty(),
+            brand: String = Build.BRAND.orEmpty(),
+            device: String = Build.DEVICE.orEmpty(),
+            model: String = Build.MODEL.orEmpty(),
+        ): Boolean {
+            if (sdkInt > Build.VERSION_CODES.P) return false
+            val sig = "$manufacturer $brand $device $model".lowercase()
+            return "tcl" in sig || "ffalcon" in sig
+        }
     }
 }

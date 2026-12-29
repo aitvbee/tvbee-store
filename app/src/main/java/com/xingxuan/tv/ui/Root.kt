@@ -1,9 +1,12 @@
 package com.xingxuan.tv.ui
 
+import android.Manifest
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.key
@@ -200,6 +203,12 @@ fun Root(app: XingXuanApp, initialSplash: Boolean = false) {
     var qr by remember { mutableStateOf<Pair<String, String>?>(null) }
     var toast by remember { mutableStateOf<String?>(null) }
     var permissionIntent by remember { mutableStateOf<Intent?>(null) }
+    var storagePermissionAppId by remember { mutableStateOf<String?>(null) }
+    val storagePermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        val appId = storagePermissionAppId
+        storagePermissionAppId = null
+        if (appId != null) app.installs.onStoragePermissionResult(appId, granted)
+    }
     var updateOpen by remember { mutableStateOf(false) }
 
     val lists = remember { Tab.entries.associateWith { LazyListState() } }
@@ -271,6 +280,14 @@ fun Root(app: XingXuanApp, initialSplash: Boolean = false) {
             when (e) {
                 is InstallEvent.Message -> toast = e.text
                 is InstallEvent.NeedsUnknownSourcesPermission -> permissionIntent = e.intent
+                is InstallEvent.NeedsStoragePermission -> {
+                    storagePermissionAppId = e.appId
+                    runCatching { storagePermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE) }
+                        .onFailure {
+                            storagePermissionAppId = null
+                            app.installs.onStoragePermissionResult(e.appId, false)
+                        }
+                }
             }
         }
     }
