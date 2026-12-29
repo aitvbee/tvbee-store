@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  <a href="https://store.tvbee.net/update/tvbee-store.apk"><b>高速直链下载 v1.5.0（6.0 MB）</b></a>
+  <a href="https://store.tvbee.net/update/tvbee-store.apk"><b>高速直链下载 v1.6.0（6.2 MB）</b></a>
   &nbsp;·&nbsp;
   <a href="https://github.com/aitvbee/tvbee-store/releases/latest/download/tvbee-store.apk">GitHub 备用下载</a>
   &nbsp;·&nbsp;
@@ -130,7 +130,7 @@
 
 - **官网高速直链（推荐）**：<https://store.tvbee.net/update/tvbee-store.apk>
 - **GitHub Releases 备用**：<https://github.com/aitvbee/tvbee-store/releases/latest/download/tvbee-store.apk>
-- **系统要求**：Android TV / 安卓电视盒子 / 投影仪（Android 8.0 及以上）
+- **系统要求**：Android TV / 安卓电视盒子 / 投影仪（Android 6.0 及以上）
 - **SHA-256 校验值**：`3c5e1c1350f7e85001316bf6088a5d96b2f804af8d6e66123ac7bb4846fa1751`
 
 ### 4 种装机方式（任选其一）
@@ -190,7 +190,7 @@
 ### 技术栈与架构概览
 
 - **客户端技术栈**：Kotlin · Jetpack Compose Foundation（零 Material 冗余依赖）· OkHttp 5 · Coil 3 · kotlinx.serialization · ZXing
-- **运行要求**：`minSdk = 26`（Android 8.0+）、`targetSdk = 35`、`compileSdk = 37`、仅保留 ARM ABI（`armeabi-v7a`、`arm64-v8a`）
+- **运行要求**：`minSdk = 23`（Android 6.0+）、`targetSdk = 35`、`compileSdk = 37`、仅保留 ARM ABI（`armeabi-v7a`、`arm64-v8a`）
 - **壳与目录分离设计**：
   - 公开仓库内置精简的纯开源兜底目录 `app/src/main/assets/catalog.json`（固定较早时间戳 `generatedAt`），保证断网可开、仓库纯净合规；
   - 联网启动时，`CatalogRepository` 自动从自有 HTTPS 节点（`store.tvbee.im` / `store.tvbee.net` / `dl.tvbee.net`）拉取经 **ECDSA P-256** 签名的最新远程目录并本地缓存；未打包进 APK 的磁贴与封面图按需从同域 CDN 加载。

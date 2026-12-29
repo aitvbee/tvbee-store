@@ -1,4 +1,4 @@
-{"sig":"MEUCIFkX9M0skn94rVwXnaoClfBTT5XRwIc2JtUr2xP1XZGmAiEAgwGk0gUWPyZuqPCRAssBsbHGnSbsI79H1aJB7b98qCE=",
+{"sig":"MEQCIFD5OU039M+a4qIpLQkczencmrV2Ti+JSHXlk81v/w9jAiAEgCu6kj708CwQF5PICvEfo0wUBZK2Jki25VwcfwgOeQ==",
  "tag": "v1.6.0",
  "name": "TVBee 商店 v1.6.0",
  "publishedAt": "2026-12-29T12:02:52Z",
@@ -6,10 +6,10 @@
  "body": "## TVBee 商店 v1.6.0\n\n- 兼容 Android 6.0+ 老款电视（最低系统降至 API 23，内置 ISRG Root X1 证书修复旧机 HTTPS 握手）\n- 修复小米电视 Android 14 卡在「安装中」与 TCL Android 9 报「解析软件包时出现问题」，全面加固电视系统安装器兼容性\n- 大幅优化首页与各分区列表滚动流畅度、图片解码与遥控器焦点缩放手感\n\n**SHA-256**: `20248f43c1a963dc865e67a02b3399321a67a834d6f72b76edc71f0ac3085ccd`\n",
  "assets": [
   {
-   "name": "tvbee-store.apk",
+   "name": "tvbee-store-v1.6.0.apk",
    "size": 6527850,
    "sha256": "20248f43c1a963dc865e67a02b3399321a67a834d6f72b76edc71f0ac3085ccd",
-   "url": "https://github.com/aitvbee/tvbee-store/releases/download/v1.6.0/tvbee-store.apk"
+   "url": "https://store.tvbee.net/update/tvbee-store-v1.6.0.apk"
   }
  ]
 }
