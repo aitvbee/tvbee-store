@@ -3,9 +3,12 @@ package com.xingxuan.tv.install
 import android.content.ActivityNotFoundException
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
+import android.content.ClipData
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
@@ -23,6 +26,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -81,6 +85,12 @@ class InstallManager(
 
     private val jobs = mutableMapOf<String, Job>()
     private val sessionToApp = mutableMapOf<Int, String>()
+    private val activeSessionByApp = java.util.concurrent.ConcurrentHashMap<String, Int>()
+    private val pendingApks = java.util.concurrent.ConcurrentHashMap<String, File>()
+    private val sessionWatchdogs = java.util.concurrent.ConcurrentHashMap<String, Job>()
+    private val awaitingConfirmationReturn = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    private val confirmReturnJobs = java.util.concurrent.ConcurrentHashMap<String, Job>()
+    @Volatile private var hostPaused = false
 
     init {
         val filter = IntentFilter().apply {
@@ -101,8 +111,11 @@ class InstallManager(
                 val app = i.getStringExtra(EXTRA_APP_ID) ?: return
                 @Suppress("DEPRECATION")
                 onSessionResult(
-                    app, i.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE),
-                    i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE), i.getParcelableExtra(Intent.EXTRA_INTENT),
+                    appId = app,
+                    sessionId = i.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1),
+                    status = i.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE),
+                    message = i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE),
+                    confirm = i.getParcelableExtra(Intent.EXTRA_INTENT),
                 )
             }
         }, IntentFilter(ACTION_INSTALL_RESULT))
@@ -167,10 +180,51 @@ class InstallManager(
         _states.update { old ->
             apps.associate { app ->
                 val cur = old[app.id]
-                val busy = cur is InstallState.Downloading || cur is InstallState.Verifying || cur is InstallState.Installing
-                app.id to if (busy && jobs[app.id]?.isActive == true || cur is InstallState.Installing && busy) cur!! else baseState(app)
+                val keepBusy = when (cur) {
+                    is InstallState.Downloading, is InstallState.Verifying -> jobs[app.id]?.isActive == true
+                    is InstallState.Installing -> activeSessionByApp.containsKey(app.id) || jobs[app.id]?.isActive == true
+                    else -> false
+                }
+                app.id to if (keepBusy && cur != null) cur else baseState(app)
             }
         }
+    }
+
+    /** Called from MainActivity.onPause: pause handoff watchdogs while the system installer UI is in front. */
+    fun onHostPause() {
+        hostPaused = true
+        sessionWatchdogs.values.forEach { it.cancel() }
+        sessionWatchdogs.clear()
+        confirmReturnJobs.values.forEach { it.cancel() }
+        confirmReturnJobs.clear()
+    }
+
+    /**
+     * Called from MainActivity.onResume:
+     * - If we had handed off to a confirmation screen and the vendor ROM closed it without sending a final
+     *   STATUS_FAILURE_ABORTED broadcast, wait briefly for any queued broadcast, then clear "Installing".
+     * - Otherwise re-arm handoff watchdogs for active sessions still waiting to open.
+     */
+    fun onHostResume() {
+        hostPaused = false
+        for (appId in awaitingConfirmationReturn.toList()) {
+            confirmReturnJobs.remove(appId)?.cancel()
+            confirmReturnJobs[appId] = scope.launch {
+                delay(CONFIRM_RETURN_GRACE_MS)
+                if (hostPaused) return@launch
+                if (awaitingConfirmationReturn.remove(appId)) {
+                    val sid = activeSessionByApp[appId] ?: -1
+                    abandonSession(sid, appId)
+                    jobs.remove(appId)
+                    pendingApks.remove(appId)
+                    appById(appId)?.let { set(appId, baseState(it)) }
+                }
+            }
+        }
+        for ((appId, sid) in activeSessionByApp.entries) {
+            if (appId !in awaitingConfirmationReturn) armSessionWatchdog(appId, sid)
+        }
+        refreshAll()
     }
 
     private fun set(id: String, s: InstallState) = _states.update { it + (id to s) }
@@ -229,14 +283,23 @@ class InstallManager(
 
     fun cancel(app: AppEntry) {
         jobs.remove(app.id)?.cancel()
+        cancelSessionTracking(app.id, abandon = true)
+        pendingApks.remove(app.id)
         apkDir.listFiles()?.filter { it.name.startsWith("${app.id}-") && it.name.endsWith(".part") }?.forEach { it.delete() }
         set(app.id, baseState(app))
+    }
+
+    private fun needsUnknownSourcesPermission(): Boolean = try {
+        !pm.canRequestPackageInstalls()
+    } catch (e: SecurityException) {
+        Log.w(TAG, "canRequestPackageInstalls threw SecurityException", e)
+        true
     }
 
     fun install(app: AppEntry) {
         if (jobs[app.id]?.isActive == true) return
         val slot = analytics.slotOf(app.id)
-        if (!pm.canRequestPackageInstalls()) {
+        if (needsUnknownSourcesPermission()) {
             analytics.event(
                 "install_fail",
                 mapOf(
@@ -297,6 +360,7 @@ class InstallManager(
                 onDownloadDone(app.id)
                 set(app.id, InstallState.Verifying)
                 learnFromApk(app, apk)
+                pendingApks[app.id] = apk
                 if (app.packageName == context.packageName) {
                     installSelf(app, apk)
                 } else {
@@ -458,18 +522,51 @@ class InstallManager(
             prefs.getString("pkg.${app.id}", null)?.let { setAppPackageName(it) }
             if (Build.VERSION.SDK_INT >= 31) setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
         }
-        val id = installer.createSession(params)
-        synchronized(sessionToApp) { sessionToApp[id] = app.id }
-        installer.openSession(id).use { session ->
-            session.openWrite("base.apk", 0, apk.length()).use { out ->
-                apk.inputStream().use { it.copyTo(out, 256 * 1024) }
-                session.fsync(out)
+        var id = -1
+        var committed = false
+        try {
+            id = installer.createSession(params)
+            synchronized(sessionToApp) { sessionToApp[id] = app.id }
+            activeSessionByApp[app.id] = id
+            awaitingConfirmationReturn.remove(app.id)
+            installer.openSession(id).use { session ->
+                session.openWrite("base.apk", 0, apk.length()).use { out ->
+                    apk.inputStream().use { it.copyTo(out, 256 * 1024) }
+                    session.fsync(out)
+                }
+                val intent = Intent(ACTION_INSTALL_RESULT).setPackage(context.packageName).putExtra(EXTRA_APP_ID, app.id)
+                val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
+                val pi = PendingIntent.getBroadcast(context, id, intent, flags)
+                session.commit(pi.intentSender)
+                committed = true
             }
-            val intent = Intent(ACTION_INSTALL_RESULT).setPackage(context.packageName).putExtra(EXTRA_APP_ID, app.id)
-            val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
-            val pi = PendingIntent.getBroadcast(context, id, intent, flags)
-            session.commit(pi.intentSender)
+            if (!hostPaused) armSessionWatchdog(app.id, id)
+        } catch (e: Throwable) {
+            if (e is CancellationException) throw e
+            if (!committed && id >= 0) abandonSession(id, app.id)
+            Log.w(TAG, "commitSession failed for ${app.id}, falling back to system installer", e)
+            launchSystemInstaller(app, apk)
         }
+    }
+
+    private fun armSessionWatchdog(appId: String, sessionId: Int) {
+        sessionWatchdogs.remove(appId)?.cancel()
+        sessionWatchdogs[appId] = scope.launch {
+            delay(SESSION_HANDOFF_TIMEOUT_MS)
+            if (hostPaused) return@launch
+            if (activeSessionByApp[appId] != sessionId) return@launch
+            val app = appById(appId) ?: return@launch
+            Log.w(TAG, "PackageInstaller session $sessionId for $appId timed out waiting for handoff; falling back")
+            fallbackFromSession(app, sessionId, "session_handoff_timeout")
+        }
+    }
+
+    private fun cancelSessionTracking(appId: String, abandon: Boolean) {
+        sessionWatchdogs.remove(appId)?.cancel()
+        confirmReturnJobs.remove(appId)?.cancel()
+        awaitingConfirmationReturn.remove(appId)
+        val sid = activeSessionByApp.remove(appId) ?: -1
+        if (abandon && sid >= 0) abandonSession(sid, appId)
     }
 
     /**
@@ -478,26 +575,167 @@ class InstallManager(
      * manifest receivers). Backing out of it leaves the update offered as before.
      */
     private fun installSelf(app: AppEntry, apk: File) {
-        val uri = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.files", apk)
-        @Suppress("DEPRECATION")
-        val intent = Intent(Intent.ACTION_INSTALL_PACKAGE).setDataAndType(uri, "application/vnd.android.package-archive")
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-            .putExtra(Intent.EXTRA_INSTALLER_PACKAGE_NAME, context.packageName)
-        jobs.remove(app.id)
-        set(app.id, baseState(app))
         analytics.event("self_update_install", mapOf("version" to app.release.tag))
-        context.startActivity(intent)
+        launchSystemInstaller(app, apk)
     }
 
-    /** Called by [InstallResultReceiver]. */
-    internal fun onSessionResult(appId: String, status: Int, message: String?, confirm: Intent?) {
+    private fun launchSystemInstaller(app: AppEntry, apk: File) {
+        val launched = startContentUriInstaller(apk)
+        jobs.remove(app.id)
+        pendingApks.remove(app.id)
+        if (launched) {
+            set(app.id, baseState(app))
+        } else {
+            val text = "系统安装器不可用，无法启动安装"
+            set(app.id, InstallState.Failed(text))
+            _events.tryEmit(InstallEvent.Message("${app.name}：$text"))
+            analytics.event(
+                "install_fail",
+                mapOf(
+                    "app_id" to app.id,
+                    "version" to app.release.tag,
+                    "source_slot" to analytics.slotOf(app.id),
+                    "error_type" to "system_installer",
+                    "reason" to "system_installer_unavailable",
+                ),
+            )
+        }
+    }
+
+    private fun startContentUriInstaller(apk: File): Boolean {
+        val uri = runCatching {
+            androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.files", apk)
+        }.getOrNull() ?: return false
+        return startVerifiedSystemInstaller(uri, grantReadPermission = true)
+    }
+
+    private data class InstallerCandidate(
+        val packageName: String,
+        val className: String,
+        val system: Boolean,
+        val privileged: Boolean,
+        val view: Boolean,
+    )
+
+    @Suppress("DEPRECATION")
+    private fun startVerifiedSystemInstaller(uri: Uri, grantReadPermission: Boolean): Boolean {
+        val candidates = mutableListOf<InstallerCandidate>()
+        for (view in listOf(true, false)) {
+            val probe = buildSystemInstallerIntent(uri, view, grantReadPermission)
+            runCatching {
+                for (ri in pm.queryIntentActivities(probe, PackageManager.MATCH_DEFAULT_ONLY)) {
+                    val ai = ri.activityInfo ?: continue
+                    val appInfo = ai.applicationInfo ?: continue
+                    if (!ai.exported || !ai.enabled) continue
+                    val pkg = ai.packageName
+                    val isSystem = (appInfo.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) != 0
+                    val isPrivileged = pm.checkPermission("android.permission.INSTALL_PACKAGES", pkg) == PackageManager.PERMISSION_GRANTED
+                    candidates.add(InstallerCandidate(pkg, ai.name, isSystem, isPrivileged, view))
+                }
+            }
+        }
+        val declaredInstallers = candidates.filter { it.system && !it.view }.map { it.packageName }.toSet()
+        val ordered = buildList {
+            for (view in listOf(true, false)) {
+                candidates.filterTo(this) { it.system && it.view == view && it.packageName in declaredInstallers }
+            }
+            candidates.filterTo(this) { it.system && it.view && it.privileged && it.packageName !in declaredInstallers }
+        }
+        for (c in ordered) {
+            val explicit = buildSystemInstallerIntent(uri, c.view, grantReadPermission)
+                .setComponent(ComponentName(c.packageName, c.className))
+            if (runCatching { context.startActivity(explicit) }.isSuccess) {
+                Log.i(TAG, "launched system installer ${explicit.action} -> ${c.packageName}/${c.className} (${uri.scheme})")
+                return true
+            }
+        }
+        val implicit = buildSystemInstallerIntent(uri, view = false, grantReadPermission = grantReadPermission)
+        return runCatching { context.startActivity(implicit) }.isSuccess
+    }
+
+    @Suppress("DEPRECATION")
+    private fun buildSystemInstallerIntent(uri: Uri, view: Boolean, grantReadPermission: Boolean): Intent {
+        val baseFlags = Intent.FLAG_ACTIVITY_NEW_TASK or if (grantReadPermission) Intent.FLAG_GRANT_READ_URI_PERMISSION else 0
+        return Intent(if (view) Intent.ACTION_VIEW else Intent.ACTION_INSTALL_PACKAGE)
+            .setDataAndType(uri, APK_MIME)
+            .addFlags(baseFlags)
+            .apply {
+                if (uri.scheme == "content") clipData = ClipData.newRawUri("apk", uri)
+                if (!view) putExtra(Intent.EXTRA_INSTALLER_PACKAGE_NAME, context.packageName)
+            }
+    }
+
+    private fun abandonSession(sessionId: Int, appId: String) {
+        sessionWatchdogs.remove(appId)?.cancel()
+        confirmReturnJobs.remove(appId)?.cancel()
+        awaitingConfirmationReturn.remove(appId)
+        activeSessionByApp.remove(appId)
+        val ids = mutableListOf<Int>()
+        if (sessionId > 0) ids.add(sessionId)
+        synchronized(sessionToApp) {
+            val it = sessionToApp.entries.iterator()
+            while (it.hasNext()) {
+                val e = it.next()
+                if (e.key == sessionId || e.value == appId) {
+                    if (e.key > 0 && e.key !in ids) ids.add(e.key)
+                    it.remove()
+                }
+            }
+        }
+        ids.forEach { sid -> runCatching { pm.packageInstaller.abandonSession(sid) } }
+    }
+
+    private fun fallbackFromSession(app: AppEntry, sessionId: Int, reason: String) {
+        abandonSession(sessionId, app.id)
+        val apk = pendingApks[app.id]
+        if (apk == null || !apk.exists()) {
+            jobs.remove(app.id)
+            val text = "系统安装确认界面不可用，请重试安装"
+            set(app.id, InstallState.Failed(text))
+            _events.tryEmit(InstallEvent.Message("${app.name}：$text"))
+            analytics.event(
+                "install_fail",
+                mapOf(
+                    "app_id" to app.id,
+                    "version" to app.release.tag,
+                    "source_slot" to analytics.slotOf(app.id),
+                    "error_type" to "system_installer",
+                    "reason" to reason,
+                ),
+            )
+            return
+        }
+        Log.i(TAG, "falling back from PackageInstaller session to system installer for ${app.id}: $reason")
+        scope.launch(Dispatchers.IO) { launchSystemInstaller(app, apk) }
+    }
+
+    /** Called by the runtime install result receiver. */
+    internal fun onSessionResult(appId: String, sessionId: Int, status: Int, message: String?, confirm: Intent?) {
         val app = appById(appId) ?: return
+        val expectedSession = activeSessionByApp[appId]
+        if (expectedSession != null && sessionId > 0 && expectedSession != sessionId) return
+        if (expectedSession == null && status != PackageInstaller.STATUS_SUCCESS) return
+
+        sessionWatchdogs.remove(appId)?.cancel()
+        confirmReturnJobs.remove(appId)?.cancel()
+
         when (status) {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
-                confirm?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)?.let { runCatching { context.startActivity(it) } }
+                // Issue #2: Xiaomi MiTVPackageInstallerP strips CONFIRM_INSTALL (result code -91).
+                // Pre-check resolvability and fall back to verified system installer on failure.
+                val confirmIntent = confirm?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                val resolvable = confirmIntent != null && pm.resolveActivity(confirmIntent, 0) != null
+                if (!resolvable || runCatching { context.startActivity(confirmIntent) }.isFailure) {
+                    fallbackFromSession(app, sessionId, "confirm_install_unavailable")
+                } else {
+                    awaitingConfirmationReturn.add(appId)
+                    if (!hostPaused && sessionId > 0) armSessionWatchdog(appId, sessionId)
+                }
             }
             PackageInstaller.STATUS_SUCCESS -> {
+                abandonSession(sessionId, appId)
                 jobs.remove(appId)
+                pendingApks.remove(appId)
                 apkDir.listFiles()?.filter { it.name.startsWith("$appId-") }?.forEach { it.delete() }
                 set(appId, baseState(app))
                 _events.tryEmit(InstallEvent.Message("${app.name} 已安装"))
@@ -511,11 +749,21 @@ class InstallManager(
                 )
             }
             PackageInstaller.STATUS_FAILURE_ABORTED -> {
+                abandonSession(sessionId, appId)
                 jobs.remove(appId)
+                pendingApks.remove(appId)
                 set(appId, baseState(app))
             }
             else -> {
+                val retryOnScreen = status == PackageInstaller.STATUS_FAILURE ||
+                    status == PackageInstaller.STATUS_FAILURE_BLOCKED
+                if (retryOnScreen && pendingApks[appId]?.exists() == true) {
+                    fallbackFromSession(app, sessionId, "session_failure_$status")
+                    return
+                }
+                abandonSession(sessionId, appId)
                 jobs.remove(appId)
+                pendingApks.remove(appId)
                 val (errType, text) = when (status) {
                     PackageInstaller.STATUS_FAILURE_CONFLICT -> "signature_conflict" to "与已安装的版本签名不同，请先卸载旧版本"
                     PackageInstaller.STATUS_FAILURE_INCOMPATIBLE -> "incompatible" to "这台设备无法安装此版本"
@@ -570,6 +818,9 @@ class InstallManager(
 
     companion object {
         private const val TAG = "Install"
+        private const val APK_MIME = "application/vnd.android.package-archive"
+        private const val SESSION_HANDOFF_TIMEOUT_MS = 15_000L
+        private const val CONFIRM_RETURN_GRACE_MS = 600L
         const val PREFS = "install"
         const val EXTRA_APP_ID = "app_id"
         const val ACTION_INSTALL_RESULT = "com.xingxuan.tv.INSTALL_RESULT"

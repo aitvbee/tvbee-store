@@ -58,13 +58,17 @@ class MainActivity : ComponentActivity() {
 
     override fun onPause() {
         super.onPause()
-        (application as XingXuanApp).analytics.pause()
+        val app = application as XingXuanApp
+        app.analytics.pause()
+        app.installs.onHostPause()
     }
 
     override fun onResume() {
         super.onResume()
-        (application as XingXuanApp).analytics.resume()
-        // The system installer / uninstaller may have changed things while we were away.
-        (application as XingXuanApp).installs.refreshAll()
+        val app = application as XingXuanApp
+        app.analytics.resume()
+        // The system installer / uninstaller may have changed things while we were away,
+        // or a vendor confirmation screen may have closed without sending a final broadcast.
+        app.installs.onHostResume()
     }
 }
