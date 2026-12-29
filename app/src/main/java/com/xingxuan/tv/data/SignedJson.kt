@@ -1,10 +1,10 @@
 package com.xingxuan.tv.data
 
+import android.util.Base64
 import java.security.KeyFactory
 import java.security.PublicKey
 import java.security.Signature
 import java.security.spec.X509EncodedKeySpec
-import java.util.Base64
 
 /**
  * Signed JSON files from the repo (catalog/catalog.json, update/latest.json), as written by tools/sign_json.py.
@@ -28,7 +28,7 @@ object SignedJson {
         "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEeIx80uBgLjb9tdcLg+Dp+/e+wg4Xj2z3Taiby+oWfmgEHh8x7lxfwmYxZp+by0J4QTFAFlblXKaSJPLw0zIHXA==",
     )
     private val keys: List<PublicKey> by lazy {
-        KEYS.map { KeyFactory.getInstance("EC").generatePublic(X509EncodedKeySpec(Base64.getDecoder().decode(it))) }
+        KEYS.map { KeyFactory.getInstance("EC").generatePublic(X509EncodedKeySpec(Base64.decode(it, Base64.DEFAULT))) }
     }
     private val PREFIX = "{\"sig\":\"".toByteArray()
 
@@ -37,7 +37,7 @@ object SignedJson {
         require(file.size > PREFIX.size && PREFIX.indices.all { file[it] == PREFIX[it] }) { "unsigned" }
         val end = (PREFIX.size until file.size).firstOrNull { file[it] == '"'.code.toByte() }
         require(end != null && end + 1 < file.size && file[end + 1] == ','.code.toByte()) { "malformed signature" }
-        val sig = Base64.getDecoder().decode(file.copyOfRange(PREFIX.size, end))
+        val sig = Base64.decode(file.copyOfRange(PREFIX.size, end), Base64.DEFAULT)
         val message = byteArrayOf('{'.code.toByte()) + file.copyOfRange(end + 2, file.size)
         val ok = keys.any { key ->
             runCatching { Signature.getInstance("SHA256withECDSA").run { initVerify(key); update(message); verify(sig) } }.getOrDefault(false)

@@ -1,5 +1,6 @@
 package com.xingxuan.tv.ui
 
+import android.os.Build
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -70,8 +71,12 @@ const val FOCUS_MS = 340
 
 private fun geist(w: Int) = Font(R.font.geist, FontWeight(w), variationSettings = FontVariation.Settings(FontVariation.weight(w)))
 
-// Latin + digits from Geist; Chinese glyphs fall back to the system CJK font automatically.
-val Geist = FontFamily(geist(400), geist(500), geist(600), geist(700))
+// Variable font variationSettings requires Android 8.0 (API 26+); fall back to system default on API 23–25.
+val Geist: FontFamily = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+    FontFamily(geist(400), geist(500), geist(600), geist(700))
+} else {
+    FontFamily.Default
+}
 
 fun ts(size: Int, weight: Int = 400, color: Color = Palette.text, lineHeight: TextUnit = TextUnit.Unspecified, tracking: Float = 0f) =
     TextStyle(

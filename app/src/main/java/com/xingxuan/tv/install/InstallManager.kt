@@ -259,11 +259,13 @@ class InstallManager(
      * (e.g. Honor / Epson) expose a non-exported or signature-protected target that throws
      * SecurityException on launch, so keep the ordered fallback chain for runtime launch attempts.
      */
-    private fun unknownSourcesCandidates(): List<Intent> = listOf(
-        Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}")),
-        Intent(Settings.ACTION_SECURITY_SETTINGS),
-        Intent(Settings.ACTION_SETTINGS),
-    ).map { it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+    private fun unknownSourcesCandidates(): List<Intent> = buildList {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            add(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}")))
+        }
+        add(Intent(Settings.ACTION_SECURITY_SETTINGS))
+        add(Intent(Settings.ACTION_SETTINGS))
+    }.map { it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
 
     private fun canLaunchDirectly(intent: Intent): Boolean {
         val info = pm.resolveActivity(intent, 0)?.activityInfo ?: return false
@@ -291,7 +293,8 @@ class InstallManager(
     }
 
     val unknownSourcesIsDirect: Boolean
-        get() = canLaunchDirectly(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}")))
+        get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            canLaunchDirectly(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}")))
 
     fun cancel(app: AppEntry) {
         jobs.remove(app.id)?.cancel()
@@ -325,11 +328,15 @@ class InstallManager(
         }
     }
 
-    private fun needsUnknownSourcesPermission(): Boolean = try {
-        !pm.canRequestPackageInstalls()
-    } catch (e: SecurityException) {
-        Log.w(TAG, "canRequestPackageInstalls threw SecurityException", e)
-        true
+    private fun needsUnknownSourcesPermission(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
+        return try {
+            !pm.canRequestPackageInstalls()
+        } catch (e: SecurityException) {
+            // Some vendor app-ops implementations throw SecurityException instead of returning false.
+            Log.w(TAG, "canRequestPackageInstalls threw SecurityException", e)
+            true
+        }
     }
 
     fun install(app: AppEntry) {
@@ -400,6 +407,9 @@ class InstallManager(
                 if (app.packageName == context.packageName) {
                     installSelf(app, apk)
                 } else if (preferLegacyFileUriInstaller()) {
+                    // Legacy TV ROMs (e.g. TCL Android 9 / tcl_m7642) reject both PackageInstaller sessions
+                    // and FileProvider content:// URIs with "解析软件包时出现问题"; deliver via public
+                    // Downloads + file:// directly so one-click install succeeds cleanly.
                     launchSystemInstaller(
                         app = app,
                         apk = apk,
@@ -635,6 +645,13 @@ class InstallManager(
         )
     }
 
+    /**
+     * Launches the platform package installer Activity directly.
+     * On API <= 28 when [preferFileUri] is requested (e.g. TCL Android 9 / fallback after session failure),
+     * stages the APK in public Downloads and hands over a `file://` URI while temporarily relaxing
+     * StrictMode's FileUriExposure check. On Android 10+ (API 29+) or when storage permission is unavailable,
+     * uses FileProvider `content://`.
+     */
     private fun launchSystemInstaller(
         app: AppEntry,
         apk: File,
@@ -659,15 +676,18 @@ class InstallManager(
             null
         }
 
-        val launched = if (stagedPublicApk != null) {
-            startFileUriInstaller(stagedPublicApk) || startContentUriInstaller(apk)
-        } else {
-            startContentUriInstaller(apk)
+        val launched = when {
+            stagedPublicApk != null -> startFileUriInstaller(stagedPublicApk) || startContentUriInstaller(apk)
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.N -> startLegacyAndroid6FileUriInstaller(app, apk) || startContentUriInstaller(apk)
+            else -> startContentUriInstaller(apk)
         }
 
         jobs.remove(app.id)
         pendingApks.remove(app.id)
         if (launched) {
+            // System installer Activity does not report back to ACTION_INSTALL_RESULT;
+            // reset to baseState so UI never sticks on "Installing" if the user backs out,
+            // while ACTION_PACKAGE_ADDED / onResume refreshes to Installed upon completion.
             set(app.id, baseState(app))
         } else {
             val text = "系统安装器不可用，无法启动安装"
@@ -698,56 +718,35 @@ class InstallManager(
         return allowingFileUriExposure { startVerifiedSystemInstaller(uri, grantReadPermission = false) }
     }
 
-    private inline fun <T> allowingFileUriExposure(block: () -> T): T {
-        val previous = StrictMode.getVmPolicy()
-        StrictMode.setVmPolicy(StrictMode.VmPolicy.Builder().build())
-        return try {
-            block()
-        } finally {
-            StrictMode.setVmPolicy(previous)
-        }
-    }
-
-    private fun hasLegacyStoragePermission(): Boolean =
-        Build.VERSION.SDK_INT > Build.VERSION_CODES.P ||
-            ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
-
-    @Suppress("DEPRECATION")
-    private fun publicApkDir(): File? {
-        if (Build.VERSION.SDK_INT > Build.VERSION_CODES.P) return null
-        val downloads = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS) ?: return null
-        val dir = File(downloads, PUBLIC_APK_SUBDIR)
-        return if (dir.exists() || dir.mkdirs()) dir else null
-    }
-
-    private fun stageApkToPublicDownloads(app: AppEntry, apk: File): File? = runCatching {
-        val dir = publicApkDir() ?: return null
-        val safeId = app.id.filter { it.isLetterOrDigit() || it == '_' || it == '-' }.ifEmpty { "app" }
-        dir.listFiles()?.filter { it.name.startsWith("$safeId-") && it.name.endsWith(".apk") }?.forEach { it.delete() }
-        val target = File(dir, "$safeId-${apk.name.substringAfterLast('-').ifEmpty { "install.apk" }}")
-        val tmp = File(dir, "${target.name}.tmp")
-        apk.inputStream().use { input -> tmp.outputStream().use { output -> input.copyTo(output, 256 * 1024) } }
-        if (target.exists()) target.delete()
-        if (!tmp.renameTo(target)) {
-            tmp.delete()
-            return null
-        }
-        target.setReadable(true, false)
-        target
-    }.onFailure { Log.w(TAG, "stageApkToPublicDownloads failed for ${app.id}", it) }.getOrNull()
-
-    private fun cleanupStalePublicApks(forcePackage: String? = null) {
-        if (Build.VERSION.SDK_INT > Build.VERSION_CODES.P || !hasLegacyStoragePermission()) return
-        runCatching {
-            val dir = publicApkDir() ?: return
-            val cutoff = System.currentTimeMillis() - PUBLIC_APK_MAX_AGE_MS
-            dir.listFiles()?.forEach { f ->
-                val isStale = f.lastModified() < cutoff || f.name.endsWith(".tmp")
-                val matchesInstalled = forcePackage != null && f.name.endsWith(".apk") &&
-                    runCatching { pm.getPackageArchiveInfo(f.path, 0)?.packageName == forcePackage }.getOrDefault(false)
-                if (isStale || matchesInstalled) f.delete()
+    /**
+     * Android 6.0 (API 23) installers cannot open content:// URIs; if public Downloads was unavailable
+     * (e.g. storage permission denied), fall back to app external files dir (no permission needed on API 19+)
+     * or world-readable private cache file.
+     */
+    private fun startLegacyAndroid6FileUriInstaller(app: AppEntry, apk: File): Boolean {
+        val externalCopy = runCatching {
+            val ext = context.getExternalFilesDir("install") ?: return@runCatching null
+            if (!ext.exists() && !ext.mkdirs()) return@runCatching null
+            val target = File(ext, "${app.id.filter { it.isLetterOrDigit() || it == '_' || it == '-' }.ifEmpty { "app" }}.apk")
+            apk.inputStream().use { input -> target.outputStream().use { output -> input.copyTo(output, 256 * 1024) } }
+            target.setReadable(true, false)
+            target
+        }.getOrNull()
+        if (externalCopy != null && startFileUriInstaller(externalCopy)) return true
+        val readablePrivate = runCatching {
+            val file = apk.canonicalFile
+            val root = context.filesDir.parentFile?.canonicalPath
+            if (root != null && file.path.startsWith(root + File.separator)) {
+                var dir = file.parentFile
+                while (dir != null && dir.path != root) {
+                    dir.setExecutable(true, false)
+                    dir = dir.parentFile
+                }
             }
-        }
+            file.setReadable(true, false)
+            file
+        }.getOrNull()
+        return readablePrivate != null && startFileUriInstaller(readablePrivate)
     }
 
     private data class InstallerCandidate(
@@ -758,6 +757,13 @@ class InstallManager(
         val view: Boolean,
     )
 
+    /**
+     * Modeled after GenTV's InstallScreenRoutes:
+     * 1. Prefer verified system installers (packages that declare ACTION_INSTALL_PACKAGE) with ACTION_VIEW first
+     *    for vendor compatibility, then ACTION_INSTALL_PACKAGE — avoids accidentally opening third-party file managers.
+     * 2. Fall back to privileged system VIEW handlers holding INSTALL_PACKAGES.
+     * 3. Finally fall back to implicit ACTION_INSTALL_PACKAGE (never blind implicit ACTION_VIEW).
+     */
     @Suppress("DEPRECATION")
     private fun startVerifiedSystemInstaller(uri: Uri, grantReadPermission: Boolean): Boolean {
         val candidates = mutableListOf<InstallerCandidate>()
@@ -790,6 +796,7 @@ class InstallManager(
                 return true
             }
         }
+        // Fallback when package visibility hides components: semantic ACTION_INSTALL_PACKAGE only.
         val implicit = buildSystemInstallerIntent(uri, view = false, grantReadPermission = grantReadPermission)
         return runCatching { context.startActivity(implicit) }.isSuccess
     }
@@ -804,6 +811,59 @@ class InstallManager(
                 if (uri.scheme == "content") clipData = ClipData.newRawUri("apk", uri)
                 if (!view) putExtra(Intent.EXTRA_INSTALLER_PACKAGE_NAME, context.packageName)
             }
+    }
+
+    private inline fun <T> allowingFileUriExposure(block: () -> T): T {
+        val previous = StrictMode.getVmPolicy()
+        StrictMode.setVmPolicy(StrictMode.VmPolicy.Builder().build())
+        return try {
+            block()
+        } finally {
+            StrictMode.setVmPolicy(previous)
+        }
+    }
+
+    private fun hasLegacyStoragePermission(): Boolean =
+        Build.VERSION.SDK_INT > Build.VERSION_CODES.P ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
+
+    @Suppress("DEPRECATION")
+    private fun publicApkDir(): File? {
+        if (Build.VERSION.SDK_INT > Build.VERSION_CODES.P) return null
+        val downloads = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS) ?: return null
+        val dir = File(downloads, PUBLIC_APK_SUBDIR)
+        return if (dir.exists() || dir.mkdirs()) dir else null
+    }
+
+    private fun stageApkToPublicDownloads(app: AppEntry, apk: File): File? = runCatching {
+        val dir = publicApkDir() ?: return null
+        val safeId = app.id.filter { it.isLetterOrDigit() || it == '_' || it == '-' }.ifEmpty { "app" }
+        // Remove previous staged copies for this app before writing the new one.
+        dir.listFiles()?.filter { it.name.startsWith("$safeId-") && it.name.endsWith(".apk") }?.forEach { it.delete() }
+        val target = File(dir, "$safeId-${apk.name.substringAfterLast('-').ifEmpty { "install.apk" }}")
+        val tmp = File(dir, "${target.name}.tmp")
+        apk.inputStream().use { input -> tmp.outputStream().use { output -> input.copyTo(output, 256 * 1024) } }
+        if (target.exists()) target.delete()
+        if (!tmp.renameTo(target)) {
+            tmp.delete()
+            return null
+        }
+        target.setReadable(true, false)
+        target
+    }.onFailure { Log.w(TAG, "stageApkToPublicDownloads failed for ${app.id}", it) }.getOrNull()
+
+    private fun cleanupStalePublicApks(forcePackage: String? = null) {
+        if (Build.VERSION.SDK_INT > Build.VERSION_CODES.P || !hasLegacyStoragePermission()) return
+        runCatching {
+            val dir = publicApkDir() ?: return
+            val cutoff = System.currentTimeMillis() - PUBLIC_APK_MAX_AGE_MS
+            dir.listFiles()?.forEach { f ->
+                val isStale = f.lastModified() < cutoff || f.name.endsWith(".tmp")
+                val matchesInstalled = forcePackage != null && f.name.endsWith(".apk") &&
+                    runCatching { pm.getPackageArchiveInfo(f.path, 0)?.packageName == forcePackage }.getOrDefault(false)
+                if (isStale || matchesInstalled) f.delete()
+            }
+        }
     }
 
     private fun abandonSession(sessionId: Int, appId: String) {
@@ -862,6 +922,7 @@ class InstallManager(
     internal fun onSessionResult(appId: String, sessionId: Int, status: Int, message: String?, confirm: Intent?) {
         val app = appById(appId) ?: return
         val expectedSession = activeSessionByApp[appId]
+        // Ignore stale broadcasts from sessions that were already abandoned or fell back to the system installer.
         if (expectedSession != null && sessionId > 0 && expectedSession != sessionId) return
         if (expectedSession == null && status != PackageInstaller.STATUS_SUCCESS) return
 
@@ -870,8 +931,9 @@ class InstallManager(
 
         when (status) {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
-                // Issue #2: Xiaomi MiTVPackageInstallerP strips CONFIRM_INSTALL (result code -91).
-                // Pre-check resolvability and fall back to verified system installer on failure.
+                // Issue #2: Some TV ROMs (e.g. Xiaomi MiTVPackageInstallerP on Android 14) strip
+                // CONFIRM_INSTALL from com.android.packageinstaller; resolveActivity returns null
+                // and startActivity fails with result -91. Detect and fall back to verified system installer.
                 val confirmIntent = confirm?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 val resolvable = confirmIntent != null && pm.resolveActivity(confirmIntent, 0) != null
                 if (!resolvable || runCatching { context.startActivity(confirmIntent) }.isFailure) {
@@ -904,6 +966,8 @@ class InstallManager(
                 set(appId, baseState(app))
             }
             else -> {
+                // Vendors that block or break PackageInstaller sessions (STATUS_FAILURE / STATUS_FAILURE_BLOCKED,
+                // or STATUS_FAILURE_INVALID on API <= 28) can still succeed via the system installer screen.
                 val retryOnScreen = status == PackageInstaller.STATUS_FAILURE ||
                     status == PackageInstaller.STATUS_FAILURE_BLOCKED ||
                     (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P && status == PackageInstaller.STATUS_FAILURE_INVALID)
@@ -977,6 +1041,10 @@ class InstallManager(
         const val EXTRA_APP_ID = "app_id"
         const val ACTION_INSTALL_RESULT = "com.xingxuan.tv.INSTALL_RESULT"
 
+        /**
+         * Devices on Android 6.0–7.1 (API < 26), or Android 8–9 TVs whose system installer rejects
+         * content:// / PackageInstaller sessions (Issue #3: TCL tcl_m7642), use public Downloads + file://.
+         */
         internal fun preferLegacyFileUriInstaller(
             sdkInt: Int = Build.VERSION.SDK_INT,
             manufacturer: String = Build.MANUFACTURER.orEmpty(),
@@ -984,6 +1052,7 @@ class InstallManager(
             device: String = Build.DEVICE.orEmpty(),
             model: String = Build.MODEL.orEmpty(),
         ): Boolean {
+            if (sdkInt < Build.VERSION_CODES.O) return true
             if (sdkInt > Build.VERSION_CODES.P) return false
             val sig = "$manufacturer $brand $device $model".lowercase()
             return "tcl" in sig || "ffalcon" in sig

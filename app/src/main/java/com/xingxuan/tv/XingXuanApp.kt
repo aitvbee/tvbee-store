@@ -45,13 +45,15 @@ class XingXuanApp : Application(), SingletonImageLoader.Factory {
     val openLink = MutableStateFlow<HomeLink?>(null)
 
     private val baseHttp: OkHttpClient by lazy {
-        OkHttpClient.Builder()
-            .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(60, TimeUnit.SECONDS)
-            .addInterceptor { chain ->
-                chain.proceed(chain.request().newBuilder().header("User-Agent", "XingXuanTV/${BuildConfig.VERSION_NAME}").build())
-            }
-            .build()
+        com.xingxuan.tv.data.LegacyTls.configure(
+            OkHttpClient.Builder()
+                .connectTimeout(15, TimeUnit.SECONDS)
+                .readTimeout(60, TimeUnit.SECONDS)
+                .addInterceptor { chain ->
+                    chain.proceed(chain.request().newBuilder().header("User-Agent", "XingXuanTV/${BuildConfig.VERSION_NAME}").build())
+                },
+            this,
+        ).build()
     }
 
     /** API calls: HTTP cache on, so GitHub answers repeat calls with 304s. */

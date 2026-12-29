@@ -14,7 +14,7 @@ android {
 
     defaultConfig {
         applicationId = "com.xingxuan.tv"
-        minSdk = 26          // 可变字体（Geist）需要 Android 8.0+
+        minSdk = 23          // 兼容 Android 6.0+ 电视；API < 26 自动回退非可变字体与旧式安装器
         targetSdk = 35
         // tools/release.sh bumps these; a GitHub Release tagged v<versionName> is what installed copies update to.
         versionCode = 8
@@ -56,6 +56,7 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        isCoreLibraryDesugaringEnabled = true
     }
     androidResources {
         noCompress += listOf("jpg", "json")
@@ -63,7 +64,9 @@ android {
 }
 
 dependencies {
-    val composeBom = platform("androidx.compose:compose-bom:2026.11.01")
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
+    // 2026.09.00 (Compose UI 1.12.1) 是最后一个支持 minSdk 23（Android 6.0）的 Compose BOM
+    val composeBom = platform("androidx.compose:compose-bom:2026.09.00")
     implementation(composeBom)
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.foundation:foundation")
