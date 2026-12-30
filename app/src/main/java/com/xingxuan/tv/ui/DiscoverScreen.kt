@@ -2,10 +2,18 @@
 
 package com.xingxuan.tv.ui
 
+import android.app.Activity
 import android.util.Log
+import androidx.annotation.StringRes
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import com.xingxuan.tv.R
+import com.xingxuan.tv.data.AppLocale
+import com.xingxuan.tv.data.LanguageMode
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
@@ -49,6 +57,9 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
@@ -63,36 +74,36 @@ import com.xingxuan.tv.install.InstallState
 import kotlinx.coroutines.delay
 
 /** Sub-category definitions for each top-level tab. */
-val VIDEO_SUBS: List<Pair<String, String>> = listOf(
-    "vod_main" to "主流影视",
-    "theater_player" to "影院与播放器",
-    "music_ktv" to "音乐与 K 歌",
-    "clean_client" to "清爽与聚合",
-    "opera_sports" to "戏曲 · 体育 · 少儿",
+val VIDEO_SUBS: List<Pair<String, Int>> = listOf(
+    "vod_main" to R.string.sub_vod_main,
+    "theater_player" to R.string.sub_theater_player,
+    "music_ktv" to R.string.sub_music_ktv,
+    "clean_client" to R.string.sub_clean_client,
+    "opera_sports" to R.string.sub_opera_sports,
 )
 
-val GAME_SUBS: List<Pair<String, String>> = listOf(
-    "cloud_stream" to "云游戏与串流",
-    "emulator" to "复古模拟器",
-    "casual_board" to "休闲益智与棋牌",
-    "action_rpg" to "动作冒险与网游",
+val GAME_SUBS: List<Pair<String, Int>> = listOf(
+    "cloud_stream" to R.string.sub_cloud_stream,
+    "emulator" to R.string.sub_emulator,
+    "casual_board" to R.string.sub_casual_board,
+    "action_rpg" to R.string.sub_action_rpg,
 )
 
-val TOOL_SUBS: List<Pair<String, String>> = listOf(
-    "cast_transfer" to "投屏与快传",
-    "cloud_nas" to "网盘与私有云",
-    "launcher_screen" to "桌面与屏保",
-    "system_net" to "系统管理与网络",
-    "input_office" to "浏览 · 输入 · 办公",
-    "commercial" to "商用与行业大屏",
+val TOOL_SUBS: List<Pair<String, Int>> = listOf(
+    "cast_transfer" to R.string.sub_cast_transfer,
+    "cloud_nas" to R.string.sub_cloud_nas,
+    "launcher_screen" to R.string.sub_launcher_screen,
+    "system_net" to R.string.sub_system_net,
+    "input_office" to R.string.sub_input_office,
+    "commercial" to R.string.sub_commercial,
 )
 
-val FAMILY_SUBS: List<Pair<String, String>> = listOf(
-    "kids_early" to "幼儿启蒙",
-    "k12_study" to "中小学与科普",
-    "fitness_dance" to "健身与广场舞",
-    "smart_home" to "安防 · 相册 · 居家",
-    "news_finance" to "新闻与财经",
+val FAMILY_SUBS: List<Pair<String, Int>> = listOf(
+    "kids_early" to R.string.sub_kids_early,
+    "k12_study" to R.string.sub_k12_study,
+    "fitness_dance" to R.string.sub_fitness_dance,
+    "smart_home" to R.string.sub_smart_home,
+    "news_finance" to R.string.sub_news_finance,
 )
 
 @Composable
@@ -136,9 +147,14 @@ fun DiscoverScreen(catalog: Catalog, states: Map<String, InstallState>, scroll: 
             .sortedByDescending { it.release.publishedAt }
             .take(12)
     }
-    val chartShortcuts = remember {
-        listOf("热播总榜" to 0, "影音热榜" to 1, "音乐 K 歌榜" to 2, "效率工具榜" to 4, "GitHub 星标榜" to 5)
-    }
+    val chartShortcuts = listOf(
+        stringResource(R.string.chart_shortcut_overall) to 0,
+        stringResource(R.string.chart_shortcut_video) to 1,
+        stringResource(R.string.chart_shortcut_music) to 2,
+        stringResource(R.string.chart_shortcut_tool) to 4,
+        stringResource(R.string.chart_shortcut_github) to 5,
+    )
+    val ossBadge = stringResource(R.string.badge_opensource)
     // Mount the 2 above-the-fold sections immediately for fast startup, then stage the remaining 7 sections
     // 1 per idle frame so vertical scrolling never triggers mid-scroll LazyRow/AppTile composition stalls
     // or disposes shelves when scrolling back up.
@@ -169,12 +185,12 @@ fun DiscoverScreen(catalog: Catalog, states: Map<String, InstallState>, scroll: 
             Box(firstItemModifier) { FeaturedCarousel(catalog, states, atTop = { atTopState.value }) }
             if (mounted >= 2) {
                 Box(itemModifier) {
-                    Shelf("编辑精选", "大屏装机严选 · 热门影音、音乐、投屏与家庭好应用", sparkle = Palette.honey) {
+                    Shelf(stringResource(R.string.home_picks_title), stringResource(R.string.home_picks_subtitle), sparkle = Palette.honey) {
                         items(picks, key = { it.id }, contentType = { "app_tile" }) { a ->
                             AppTile(
                                 a, "picks/${a.id}",
                                 caption = a.subtitle,
-                                tag = if (a.isGitHub) "开源" else a.primaryBadge,
+                                tag = if (a.isGitHub) ossBadge else a.primaryBadge,
                                 badge = (states[a.id] as? InstallState.Installed)?.update == true,
                             )
                         }
@@ -183,7 +199,7 @@ fun DiscoverScreen(catalog: Catalog, states: Map<String, InstallState>, scroll: 
             }
             if (mounted >= 3) {
                 Box(itemModifier) {
-                    Shelf("社区星选", "开源无广告的大屏极客神器 · 按左键进入完整专区", sparkle = Palette.indigo) {
+                    Shelf(stringResource(R.string.home_github_title), stringResource(R.string.home_github_subtitle), sparkle = Palette.indigo) {
                         itemsIndexed(ghTop10, key = { _, a -> a.id }, contentType = { _, _ -> "app_tile" }) { i, a ->
                             AppTile(
                                 a, "gh/${a.id}",
@@ -198,7 +214,7 @@ fun DiscoverScreen(catalog: Catalog, states: Map<String, InstallState>, scroll: 
             }
             if (mounted >= 4) {
                 Box(itemModifier) {
-                    Shelf("专题合集", "${catalog.collections.size} 个场景打包，一次装齐", gap = 48.dp) {
+                    Shelf(stringResource(R.string.home_collections_title), stringResource(R.string.home_collections_subtitle, catalog.collections.size), gap = 48.dp) {
                         items(catalog.collections, key = { it.id }, contentType = { "collection" }) { c ->
                             val k = "collection/${c.id}"
                             Box(Modifier.returnFocus(k)) {
@@ -211,7 +227,7 @@ fun DiscoverScreen(catalog: Catalog, states: Map<String, InstallState>, scroll: 
             if (mounted >= 5) {
                 Box(itemModifier) {
                     Column(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp)) {
-                        SectionTitle("榜单直达", "热播总榜、细分人气榜与 GitHub 开源星标 · 右滑顶栏进入完整「排行」")
+                        SectionTitle(stringResource(R.string.home_charts_title), stringResource(R.string.home_charts_subtitle))
                         Row(
                             Modifier.fillMaxWidth().padding(horizontal = 120.dp).padding(top = 24.dp),
                             horizontalArrangement = Arrangement.spacedBy(20.dp),
@@ -225,13 +241,13 @@ fun DiscoverScreen(catalog: Catalog, states: Map<String, InstallState>, scroll: 
             }
             if (mounted >= 6) {
                 Box(itemModifier) {
-                    Shelf("全站热门", "大屏装机热度排行") {
+                    Shelf(stringResource(R.string.home_hot_title), stringResource(R.string.home_hot_subtitle)) {
                         itemsIndexed(hotApps, key = { _, a -> a.id }, contentType = { _, _ -> "app_tile" }) { i, a ->
                             AppTile(
                                 a, "hot/${a.id}",
                                 caption = if (a.isGitHub) "★ ${formatStars(a.stars)} · ${a.subCategoryLabel}" else "${a.subCategoryLabel} · ${a.subtitle.take(9)}",
                                 rank = i + 1,
-                                tag = if (a.isGitHub) "开源" else null,
+                                tag = if (a.isGitHub) ossBadge else null,
                                 badge = (states[a.id] as? InstallState.Installed)?.update == true,
                             )
                         }
@@ -240,12 +256,12 @@ fun DiscoverScreen(catalog: Catalog, states: Map<String, InstallState>, scroll: 
             }
             if (mounted >= 7) {
                 Box(itemModifier) {
-                    Shelf("最近更新", "全站应用持续同步更新") {
+                    Shelf(stringResource(R.string.home_recent_title), stringResource(R.string.home_recent_subtitle)) {
                         items(recent, key = { it.id }, contentType = { "app_tile" }) { a ->
                             AppTile(
                                 a, "recent/${a.id}",
                                 caption = "${timeAgo(a.release.publishedAt)} · ${a.release.tag.take(16)}",
-                                tag = if (a.isGitHub) "开源" else null,
+                                tag = if (a.isGitHub) ossBadge else null,
                                 badge = (states[a.id] as? InstallState.Installed)?.update == true,
                             )
                         }
@@ -258,7 +274,7 @@ fun DiscoverScreen(catalog: Catalog, states: Map<String, InstallState>, scroll: 
             if (mounted >= 9) {
                 Box(itemModifier) {
                     Txt(
-                        "共收录 ${catalog.apps.size} 款电视应用（含 ${ghApps.size} 款 GitHub 开源精选与 $zndsCount 款来源网络收集应用）· 开源安装包走高速镜像分发并自动校验 SHA-256",
+                        stringResource(R.string.home_footer, catalog.apps.size, ghApps.size, zndsCount),
                         ts(22, 400, Palette.tertiary), Modifier.fillMaxWidth().padding(top = 70.dp).padding(horizontal = 120.dp),
                     )
                 }
@@ -271,17 +287,16 @@ fun DiscoverScreen(catalog: Catalog, states: Map<String, InstallState>, scroll: 
 @Composable
 fun GitHubFeaturedScreen(catalog: Catalog, states: Map<String, InstallState>, list: LazyListState) {
     val ghAll = remember(catalog) { catalog.apps.filter { it.isGitHub } }
-    val filters = remember(ghAll) {
-        listOf(
-            "all" to "全部开源 (${ghAll.size})",
-            "clean_client" to "无广影音",
-            "theater_player" to "家庭影院",
-            "game" to "串流与模拟",
-            "tool" to "极客工具",
-            "launcher_screen" to "桌面与屏保",
-            "stars" to "Star 排行",
-        )
-    }
+    val filters = listOf(
+        "all" to stringResource(R.string.gh_filter_all, ghAll.size),
+        "clean_client" to stringResource(R.string.gh_filter_clean),
+        "theater_player" to stringResource(R.string.gh_filter_theater),
+        "game" to stringResource(R.string.gh_filter_game),
+        "tool" to stringResource(R.string.gh_filter_tool),
+        "launcher_screen" to stringResource(R.string.gh_filter_launcher),
+        "stars" to stringResource(R.string.gh_filter_stars),
+    )
+    val noAdsBadge = stringResource(R.string.badge_opensource_noads)
     var selected by remember { mutableStateOf("all") }
     val filtered = remember(ghAll, selected) {
         val base = when (selected) {
@@ -302,7 +317,7 @@ fun GitHubFeaturedScreen(catalog: Catalog, states: Map<String, InstallState>, li
     PageColumn(list, top = 168) {
         item("gh_header") {
             Column(Modifier.padding(bottom = 16.dp)) {
-                SectionTitle("社区星选", "精选 ${ghAll.size} 款开源无广告 Android TV 应用 · 高速镜像分发与 SHA-256 校验", sparkle = Palette.indigo)
+                SectionTitle(stringResource(R.string.tab_github), stringResource(R.string.gh_subtitle, ghAll.size), sparkle = Palette.indigo)
                 Spacer(Modifier.height(22.dp))
                 FilterPillBar(filters, selected, onSelect = { selected = it })
             }
@@ -313,7 +328,7 @@ fun GitHubFeaturedScreen(catalog: Catalog, states: Map<String, InstallState>, li
                 val lic = a.license.takeIf { it.isNotBlank() && it != "NOASSERTION" && it != "NONE" }
                 if (lic != null) "★ ${formatStars(a.stars)} · $lic" else "★ ${formatStars(a.stars)} · ${a.subCategoryLabel}"
             },
-            tag = { a -> if ("noads" in a.tags) "开源无广" else "GitHub" },
+            tag = { a -> if ("noads" in a.tags) noAdsBadge else "GitHub" },
             badge = { (states[it.id] as? InstallState.Installed)?.update == true },
         )
     }
@@ -326,19 +341,23 @@ fun SubCategoryTabScreen(
     states: Map<String, InstallState>,
     list: LazyListState,
     categories: Set<String>,
-    subDefs: List<Pair<String, String>>,
+    subDefs: List<Pair<String, Int>>,
 ) {
     val catApps = remember(catalog, categories) {
         catalog.apps.filter { !it.isGitHub && it.category in categories }
     }
-    val filters = remember(catApps, subDefs) {
-        val listOut = mutableListOf("all" to "全部精选 (${catApps.size})")
-        subDefs.forEach { (key, label) ->
+    val allLabel = stringResource(R.string.sub_filter_all, catApps.size)
+    val subLabels = subDefs.map { (key, resId) -> key to stringResource(resId) }
+    val filters = remember(catApps, allLabel, subLabels) {
+        val listOut = mutableListOf("all" to allLabel)
+        subLabels.forEach { (key, label) ->
             val count = catApps.count { it.subCategory == key }
             if (count > 0) listOut.add(key to "$label ($count)")
         }
         listOut
     }
+    val ossBadge = stringResource(R.string.badge_opensource)
+    val proBadge = stringResource(R.string.badge_commercial)
     var selected by remember { mutableStateOf("all") }
     val shown = remember(catApps, selected) {
         val subset = if (selected == "all") catApps else catApps.filter { it.subCategory == selected }
@@ -362,7 +381,7 @@ fun SubCategoryTabScreen(
                 else if (selected == "all") "${a.subCategoryLabel} · ${a.subtitle.take(11)}"
                 else a.subtitle
             },
-            tag = { a -> if (a.isGitHub) "开源" else if ("commercial" in a.tags) "商用" else null },
+            tag = { a -> if (a.isGitHub) ossBadge else if ("commercial" in a.tags) proBadge else null },
             badge = { (states[it.id] as? InstallState.Installed)?.update == true },
         )
     }
@@ -375,17 +394,32 @@ private fun FilterPillBar(
     onSelect: (String) -> Unit,
 ) {
     val entry = LocalEntryFocus.current
+    val keys = remember(items) { items.map { it.first } }
+    val requesters = remember(keys) { keys.associateWith { FocusRequester() } }
     val pad = with(androidx.compose.ui.platform.LocalDensity.current) { 120.dp.toPx() }
     CompositionLocalProvider(LocalBringIntoViewSpec provides remember(pad) { RowBringIntoView(pad) }) {
         LazyRow(
-            Modifier.fillMaxWidth(),
+            Modifier
+                .fillMaxWidth()
+                .focusProperties {
+                    onEnter = {
+                        if (requestedFocusDirection != FocusDirection.Enter) {
+                            requesters[selected]?.let { runCatching { it.requestFocus() } }
+                        }
+                    }
+                }
+                .focusGroup(),
             contentPadding = PaddingValues(horizontal = 120.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             itemsIndexed(items, key = { _, it -> it.first }) { idx, (key, label) ->
+                val isSelected = key == selected || (selected !in requesters && idx == 0)
+                val pillMod = Modifier
+                    .focusRequester(requesters.getValue(key))
+                    .then(if (isSelected) Modifier.focusRequester(entry) else Modifier)
                 PillButton(
                     label,
-                    modifier = if (idx == 0) Modifier.focusRequester(entry) else Modifier,
+                    modifier = pillMod,
                     height = 54.dp,
                     selected = key == selected,
                     onFocus = { if (it) onSelect(key) },
@@ -476,7 +510,7 @@ private fun CategoryRow(catalog: Catalog) {
         )
     }
     Column(Modifier.fillMaxWidth().padding(top = 20.dp)) {
-        SectionTitle("全部类别")
+        SectionTitle(stringResource(R.string.home_all_categories))
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 120.dp).padding(top = 30.dp),
             horizontalArrangement = Arrangement.spacedBy(28.dp),
@@ -533,7 +567,7 @@ private fun CategoryCard(category: String, count: Int, modifier: Modifier, onCli
         )
         Column(Modifier.padding(start = 26.dp, top = 24.dp)) {
             Txt(categoryTitle(category), CategoryTitle, maxLines = 1)
-            Txt("$count 款", CategoryCount, Modifier.padding(top = 6.dp), maxLines = 1)
+            Txt(stringResource(R.string.count_apps, count), CategoryCount, Modifier.padding(top = 6.dp), maxLines = 1)
         }
     }
 }
@@ -547,7 +581,11 @@ fun androidx.compose.foundation.lazy.LazyListScope.tileGrid(
     onClick: ((AppEntry, String) -> Unit)? = null,
 ) {
     val rowCount = (apps.size + cols - 1) / cols
-    items(rowCount, key = { r -> "$keyPrefix/row$r" }, contentType = { "grid_row" }) { r ->
+    items(
+        rowCount,
+        key = { r -> "$keyPrefix/row$r" },
+        contentType = { r -> "grid_row_${minOf(cols, apps.size - r * cols)}" },
+    ) { r ->
         val start = r * cols
         val end = minOf(start + cols, apps.size)
         Row(
@@ -559,12 +597,14 @@ fun androidx.compose.foundation.lazy.LazyListScope.tileGrid(
                 val c = i - start
                 val a = apps[i]
                 val k = "$keyPrefix/${a.id}"
-                AppTile(
-                    a, k, width = width.dp, caption = caption(a),
-                    rank = if (rank) i + 1 else null, badge = badge(a), tag = tag(a),
-                    modifier = if (entry && r == 0 && c == 0) Modifier.focusRequester(entryReq) else Modifier,
-                    onClick = onClick?.let { fn -> { fn(a, k) } },
-                )
+                key(a.id) {
+                    AppTile(
+                        a, k, width = width.dp, caption = caption(a),
+                        rank = if (rank) i + 1 else null, badge = badge(a), tag = tag(a),
+                        modifier = if (entry && r == 0 && c == 0) Modifier.focusRequester(entryReq) else Modifier,
+                        onClick = onClick?.let { fn -> { fn(a, k) } },
+                    )
+                }
             }
         }
     }
@@ -573,6 +613,7 @@ fun androidx.compose.foundation.lazy.LazyListScope.tileGrid(
 @Composable
 fun AppGridScreen(title: String, subtitle: String?, apps: List<AppEntry>, states: Map<String, InstallState>) {
     val list = rememberLazyListState()
+    val ossBadge = stringResource(R.string.badge_opensource)
     PageColumn(list, top = 96) {
         item("title") {
             Column(Modifier.padding(horizontal = 120.dp)) {
@@ -583,7 +624,7 @@ fun AppGridScreen(title: String, subtitle: String?, apps: List<AppEntry>, states
         }
         tileGrid(
             "grid", apps,
-            tag = { a -> if (a.isGitHub) "开源" else null },
+            tag = { a -> if (a.isGitHub) ossBadge else null },
             badge = { (states[it.id] as? InstallState.Installed)?.update == true },
         )
     }
@@ -592,47 +633,82 @@ fun AppGridScreen(title: String, subtitle: String?, apps: List<AppEntry>, states
 @Composable
 fun InstalledScreen(catalog: Catalog, states: Map<String, InstallState>, self: AppEntry?) {
     val nav = LocalNav.current
+    val context = LocalContext.current
     val list = rememberLazyListState()
     val installed = catalog.apps.filter { states[it.id] is InstallState.Installed }
     val updates = installed.filter { (states[it.id] as InstallState.Installed).update }
-    val analytics = (androidx.compose.ui.platform.LocalContext.current.applicationContext as com.xingxuan.tv.XingXuanApp).analytics
+    val app = context.applicationContext as com.xingxuan.tv.XingXuanApp
+    val analytics = app.analytics
     val consent by analytics.consent.collectAsState()
+    val currentLang = remember { AppLocale.readMode(context) }
+    val switchLang: (LanguageMode) -> Unit = { mode ->
+        if (mode != currentLang) {
+            AppLocale.setMode(context, mode)
+            app.installs.refreshAll()
+            (context as? Activity)?.recreate()
+        }
+    }
+    val updateCaptionFmt = stringResource(R.string.installed_can_update, "%s")
+    val analyticsOnMsg = stringResource(R.string.toast_analytics_on)
+    val analyticsOffMsg = stringResource(R.string.toast_analytics_off)
     PageColumn(list, top = 96) {
         item("title") {
             Column(Modifier.padding(horizontal = 120.dp)) {
-                Txt("已安装与更新", ts(56, 600, tracking = -0.01f))
+                Txt(stringResource(R.string.installed_title), ts(56, 600, tracking = -0.01f))
                 Txt(
-                    if (installed.isEmpty()) "还没有通过 TVBee市场 安装的应用" else "${installed.size} 款已安装 · ${if (updates.isEmpty()) "全部是最新版本" else "${updates.size} 款可更新"}",
+                    when {
+                        installed.isEmpty() -> stringResource(R.string.installed_empty)
+                        updates.isEmpty() -> stringResource(R.string.installed_summary_all_latest, installed.size)
+                        else -> stringResource(R.string.installed_summary_updates, installed.size, updates.size)
+                    },
                     ts(26, 400, Palette.secondary), Modifier.padding(top = 10.dp, bottom = 20.dp),
                 )
                 if (self != null) SelfUpdateCard(self, states[self.id])
                 if (updates.isNotEmpty()) {
-                    PillButton("全部更新", minWidth = 260.dp) { updates.forEach { nav.installs.install(it) } }
+                    PillButton(stringResource(R.string.action_update_all), minWidth = 260.dp) { updates.forEach { nav.installs.install(it) } }
                 }
             }
         }
         tileGrid(
             "installed", installed, entry = self == null, // with an update of 星选 TV itself, its button is entered first
-            caption = { a -> (states[a.id] as InstallState.Installed).let { if (it.update) "可更新到 ${a.release.tag.take(14)}" else "v${it.versionName.take(18)}" } },
+            caption = { a -> (states[a.id] as InstallState.Installed).let { if (it.update) updateCaptionFmt.format(a.release.tag.take(14)) else "v${it.versionName.take(18)}" } },
             badge = { (states[it.id] as? InstallState.Installed)?.update == true },
         )
         item("settings") {
             Column(Modifier.padding(horizontal = 120.dp).padding(top = 40.dp)) {
+                Txt(stringResource(R.string.settings_language_title), ts(34, 600))
+                Txt(
+                    stringResource(R.string.settings_language_desc),
+                    ts(24, 400, Palette.secondary, lineHeight = androidx.compose.ui.unit.TextUnit(36f, androidx.compose.ui.unit.TextUnitType.Sp)),
+                    Modifier.padding(top = 10.dp, bottom = 24.dp).width(1300.dp),
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                    PillButton(stringResource(R.string.lang_system), height = 64.dp, selected = currentLang == LanguageMode.SYSTEM) {
+                        switchLang(LanguageMode.SYSTEM)
+                    }
+                    PillButton(stringResource(R.string.lang_zh), height = 64.dp, selected = currentLang == LanguageMode.ZH) {
+                        switchLang(LanguageMode.ZH)
+                    }
+                    PillButton(stringResource(R.string.lang_en), height = 64.dp, selected = currentLang == LanguageMode.EN) {
+                        switchLang(LanguageMode.EN)
+                    }
+                }
                 if (analytics.available) {
-                    Txt("匿名统计", ts(34, 600))
+                    Txt(stringResource(R.string.settings_analytics_title), ts(34, 600), Modifier.padding(top = 44.dp))
                     Txt(
-                        "匿名统计页面浏览、应用下载次数、安装健康度及崩溃日志，用于展示全站下载热度与改进精选内容；全程仅使用随机匿名标识，不含任何个人信息，关闭后将立即停止一切统计上报。",
+                        stringResource(R.string.settings_analytics_desc),
                         ts(24, 400, Palette.secondary, lineHeight = androidx.compose.ui.unit.TextUnit(36f, androidx.compose.ui.unit.TextUnitType.Sp)),
                         Modifier.padding(top = 10.dp, bottom = 28.dp).width(1300.dp),
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                        PillButton("开启", height = 64.dp, selected = consent) { analytics.setConsent(true); nav.toast("已开启匿名统计") }
-                        PillButton("关闭", height = 64.dp, selected = !consent) { analytics.setConsent(false); nav.toast("已关闭匿名统计") }
+                        PillButton(stringResource(R.string.action_enable), height = 64.dp, selected = consent) { analytics.setConsent(true); nav.toast(analyticsOnMsg) }
+                        PillButton(stringResource(R.string.action_disable), height = 64.dp, selected = !consent) { analytics.setConsent(false); nav.toast(analyticsOffMsg) }
                     }
                 }
-                Txt("开源应用均托管于 TVBee 高速镜像并逐字节校验 SHA-256；长按应用磁贴上的 OK 键可快速打开、更新或卸载。", ts(22, 400, Palette.tertiary), Modifier.padding(top = 40.dp))
+                Txt(stringResource(R.string.settings_footer_note), ts(22, 400, Palette.tertiary), Modifier.padding(top = 40.dp))
                 Txt(
-                    "TVBee市场 v${com.xingxuan.tv.BuildConfig.VERSION_NAME}${if (self == null) " · 已是最新版本" else ""}",
+                    if (self == null) stringResource(R.string.settings_version_latest, com.xingxuan.tv.BuildConfig.VERSION_NAME)
+                    else stringResource(R.string.settings_version, com.xingxuan.tv.BuildConfig.VERSION_NAME),
                     ts(22, 400, Palette.tertiary), Modifier.padding(top = 12.dp),
                 )
             }
@@ -646,15 +722,15 @@ private fun SelfUpdateCard(self: AppEntry, state: InstallState?) {
     val nav = LocalNav.current
     val status = when (state) {
         is InstallState.Downloading -> when {
-            state.bytes == 0L -> "正在连接下载服务器…"
-            state.total > 0L -> "正在下载 ${com.xingxuan.tv.data.formatSize(state.bytes)} / ${com.xingxuan.tv.data.formatSize(state.total)} · 再按一下取消"
-            else -> "正在下载 ${com.xingxuan.tv.data.formatSize(state.bytes)} · 再按一下取消"
+            state.bytes == 0L -> stringResource(R.string.self_update_connecting)
+            state.total > 0L -> stringResource(R.string.self_update_downloading_total, com.xingxuan.tv.data.formatSize(state.bytes), com.xingxuan.tv.data.formatSize(state.total))
+            else -> stringResource(R.string.self_update_downloading_bytes, com.xingxuan.tv.data.formatSize(state.bytes))
         }
-        InstallState.Verifying -> "正在校验安装包…"
-        InstallState.Installing -> "正在打开系统安装界面…"
+        InstallState.Verifying -> stringResource(R.string.self_update_verifying)
+        InstallState.Installing -> stringResource(R.string.self_update_installing)
         is InstallState.Failed -> state.message
         is InstallState.Incompatible -> state.reason
-        else -> self.release.notes.take(3).joinToString("　").ifEmpty { "当前 v${com.xingxuan.tv.BuildConfig.VERSION_NAME}" }
+        else -> self.release.notes.take(3).joinToString("　").ifEmpty { stringResource(R.string.self_update_current_ver, com.xingxuan.tv.BuildConfig.VERSION_NAME) }
     }
     Row(
         Modifier.padding(bottom = 28.dp).width(1300.dp).clip(RoundedCornerShape(24.dp)).background(Palette.cardSolid)
@@ -666,9 +742,9 @@ private fun SelfUpdateCard(self: AppEntry, state: InstallState?) {
             Modifier.size(96.dp),
         )
         Column(Modifier.weight(1f)) {
-            Txt("TVBee市场 ${self.release.tag.take(16)} 可更新", ts(32, 600))
+            Txt(stringResource(R.string.self_update_card_title, self.release.tag.take(16)), ts(32, 600))
             Txt(status, ts(24, 400, Palette.secondary), Modifier.padding(top = 8.dp), maxLines = 1)
-            Txt("当前 v${com.xingxuan.tv.BuildConfig.VERSION_NAME} · 由系统安装界面完成更新，装好后选「打开」回到 TVBee市场",
+            Txt(stringResource(R.string.self_update_card_hint, com.xingxuan.tv.BuildConfig.VERSION_NAME),
                 ts(22, 400, Palette.tertiary), Modifier.padding(top = 6.dp), maxLines = 1)
         }
         GetButton(state, Modifier.focusRequester(LocalEntryFocus.current)) { nav.showUpdate() }

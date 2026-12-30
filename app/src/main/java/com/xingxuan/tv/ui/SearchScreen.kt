@@ -32,8 +32,10 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import com.xingxuan.tv.R
 import com.xingxuan.tv.data.AppEntry
 import com.xingxuan.tv.data.Catalog
 import com.xingxuan.tv.data.formatStars
@@ -125,7 +127,7 @@ fun SearchScreen(catalog: Catalog, states: Map<String, InstallState>, list: Lazy
         PageColumn(list, top = 172) {
             item("query") {
                 Row(Modifier.fillMaxWidth().height(90.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                    if (q.isEmpty()) Txt("输入拼音首字母或英文搜索全站应用", ts(54, 500, Palette.tertiary))
+                    if (q.isEmpty()) Txt(stringResource(R.string.search_placeholder), ts(54, 500, Palette.tertiary))
                     else Txt(q, ts(64, 600, tracking = -0.01f))
                     Caret()
                 }
@@ -133,8 +135,11 @@ fun SearchScreen(catalog: Catalog, states: Map<String, InstallState>, list: Lazy
             item("keyboard") { LinearKeyboard(onKey = { q += it }, onDelete = { q = q.dropLast(1) }, onClear = { q = "" }) }
             item("results-title") {
                 Column(Modifier.padding(top = 40.dp)) {
-                    if (q.isBlank()) SectionTitle("大家在搜", "支持拼音首字母，如 qyg 搜奇异果 · txsp 搜腾讯视频")
-                    else SectionTitle("搜索结果", if (results.isEmpty()) "没有找到“$q”" else "“$q” · ${results.size} 个应用")
+                    if (q.isBlank()) SectionTitle(stringResource(R.string.search_trending_title), stringResource(R.string.search_trending_subtitle))
+                    else SectionTitle(
+                        stringResource(R.string.search_results_title),
+                        if (results.isEmpty()) stringResource(R.string.search_no_results, q) else stringResource(R.string.search_results_count, q, results.size),
+                    )
                 }
             }
             if (q.isBlank()) {
@@ -144,14 +149,14 @@ fun SearchScreen(catalog: Catalog, states: Map<String, InstallState>, list: Lazy
                         horizontalArrangement = Arrangement.spacedBy(18.dp),
                     ) {
                         listOf(
-                            "奇异果" to "qyg",
-                            "腾讯视频" to "txsp",
-                            "哔哩哔哩" to "bilibili",
+                            stringResource(R.string.trend_iqiyi) to "qyg",
+                            stringResource(R.string.trend_tencent) to "txsp",
+                            stringResource(R.string.trend_bilibili) to "bilibili",
                             "YouTube" to "youtube",
-                            "NAS/网盘" to "nas",
-                            "投屏" to "tp",
-                            "识字" to "sz",
-                            "GitHub开源" to "github",
+                            stringResource(R.string.trend_nas) to "nas",
+                            stringResource(R.string.trend_cast) to "tp",
+                            stringResource(R.string.trend_kids) to "sz",
+                            stringResource(R.string.trend_github) to "github",
                         ).forEach { (label, query) -> PillButton(label, height = 58.dp) { q = query } }
                     }
                 }
@@ -202,9 +207,9 @@ private fun LinearKeyboard(onKey: (Char) -> Unit, onDelete: () -> Unit, onClear:
         val entry = LocalEntryFocus.current
         ('a'..'z').forEach { c -> Key(c.toString(), modifier = if (c == 'a') Modifier.focusRequester(entry) else Modifier) { onKey(c) } }
         ('0'..'9').take(0).forEach { _ -> }
-        Key("空格", wide = true) { onKey(' ') }
+        Key(stringResource(R.string.key_space), wide = true) { onKey(' ') }
         Key("⌫", wide = true, onClick = onDelete)
-        Key("清除", wide = true, onClick = onClear)
+        Key(stringResource(R.string.key_clear), wide = true, onClick = onClear)
     }
 }
 

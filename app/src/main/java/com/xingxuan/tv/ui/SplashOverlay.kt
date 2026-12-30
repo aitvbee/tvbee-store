@@ -172,10 +172,10 @@ fun SplashOverlay(onFinished: () -> Unit) {
                     },
                 ) {
                     BasicText(wordmark, style = ts(64, 700, Palette.text, tracking = -0.025f))
-                    Txt("市场", ts(52, 600, Palette.text.copy(alpha = 0.90f), tracking = 0.02f), Modifier.padding(top = 2.dp))
+                    Txt(androidx.compose.ui.res.stringResource(com.xingxuan.tv.R.string.brand_suffix), ts(52, 600, Palette.text.copy(alpha = 0.90f), tracking = 0.02f), Modifier.padding(top = 2.dp))
                 }
                 Txt(
-                    "精选好应用，大屏更好玩",
+                    androidx.compose.ui.res.stringResource(com.xingxuan.tv.R.string.splash_slogan),
                     ts(26, 500, Color(0x943C3C43), tracking = 0.15f),
                     Modifier.graphicsLayer {
                         alpha = sloganP

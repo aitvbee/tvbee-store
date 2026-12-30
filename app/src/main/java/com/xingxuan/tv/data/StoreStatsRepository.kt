@@ -138,17 +138,32 @@ class StoreStatsRepository(
     }
 }
 
-fun formatDownloads(count: Long): String = when {
-    count <= 0L -> "0"
-    count < 10_000L -> String.format(Locale.US, "%,d", count)
-    count < 100_000_000L -> {
-        val v = count / 10_000.0
-        val s = String.format(Locale.US, "%.1f", v).removeSuffix(".0")
-        "${s}万"
+fun formatDownloads(count: Long): String {
+    if (count <= 0L) return "0"
+    if (AppLocale.isEnglish) {
+        return when {
+            count < 1_000L -> count.toString()
+            count < 1_000_000L -> {
+                val s = String.format(Locale.US, "%.1f", count / 1_000.0).removeSuffix(".0")
+                "${s}K"
+            }
+            else -> {
+                val s = String.format(Locale.US, "%.1f", count / 1_000_000.0).removeSuffix(".0")
+                "${s}M"
+            }
+        }
     }
-    else -> {
-        val v = count / 100_000_000.0
-        val s = String.format(Locale.US, "%.1f", v).removeSuffix(".0")
-        "${s}亿"
+    return when {
+        count < 10_000L -> String.format(Locale.US, "%,d", count)
+        count < 100_000_000L -> {
+            val v = count / 10_000.0
+            val s = String.format(Locale.US, "%.1f", v).removeSuffix(".0")
+            "${s}万"
+        }
+        else -> {
+            val v = count / 100_000_000.0
+            val s = String.format(Locale.US, "%.1f", v).removeSuffix(".0")
+            "${s}亿"
+        }
     }
 }

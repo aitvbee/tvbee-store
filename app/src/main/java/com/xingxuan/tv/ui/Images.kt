@@ -35,7 +35,7 @@ const val HERO_H = 760
 fun sizedRequest(context: Context, data: String, wDp: Int, hDp: Int): ImageRequest {
     val dm = context.resources.displayMetrics
     val s = maxOf(dm.widthPixels, dm.heightPixels) / 1920f
-    return ImageRequest.Builder(context)
+    return ImageRequest.Builder(context.applicationContext)
         .data(data)
         .size((wDp * s).toInt(), (hDp * s).toInt())
         .scale(Scale.FILL)
@@ -46,7 +46,7 @@ fun sizedRequest(context: Context, data: String, wDp: Int, hDp: Int): ImageReque
 @Composable
 fun rememberSizedRequest(data: String, wDp: Int, hDp: Int): ImageRequest {
     val context = LocalContext.current
-    return remember(data, wDp, hDp) { sizedRequest(context, data, wDp, hDp) }
+    return remember(context.applicationContext, data, wDp, hDp) { sizedRequest(context, data, wDp, hDp) }
 }
 
 /** Warm the memory cache with an app's detail artwork, so opening the app shows it at once. */

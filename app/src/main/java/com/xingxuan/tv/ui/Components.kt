@@ -195,8 +195,21 @@ fun AppTileArtwork(
     if (!app.isRemoteIconTile) {
         Box(modifier.background(bgBrush)) {
             if (app.tileUri.isNotEmpty()) {
-                val req = rememberSizedRequest(app.tileUri, widthDp, heightDp)
-                AsyncImage(req, app.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                var retry by remember(app.tileUri) { androidx.compose.runtime.mutableIntStateOf(0) }
+                val baseReq = rememberSizedRequest(app.tileUri, widthDp, heightDp)
+                val req = remember(baseReq, retry) {
+                    if (retry == 0) baseReq else baseReq.newBuilder().memoryCacheKey("${app.tileUri}#r$retry").build()
+                }
+                AsyncImage(
+                    model = req,
+                    contentDescription = app.name,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop,
+                    onError = { err ->
+                        android.util.Log.w("TileImg", "load failed(${app.id}, retry=$retry): ${app.tileUri}", err.result.throwable)
+                        if (retry < 1) retry += 1
+                    },
+                )
             }
         }
         return
@@ -205,13 +218,22 @@ fun AppTileArtwork(
         if (app.tileUri.isNotEmpty()) {
             val iconDp = (minOf(widthDp, heightDp) * iconFraction).toInt().coerceAtLeast(32)
             val iconSize = iconDp.dp
-            val req = rememberSizedRequest(app.tileUri, iconDp, iconDp)
+            var retry by remember(app.tileUri) { androidx.compose.runtime.mutableIntStateOf(0) }
+            val baseReq = rememberSizedRequest(app.tileUri, iconDp, iconDp)
+            val req = remember(baseReq, retry) {
+                if (retry == 0) baseReq else baseReq.newBuilder().memoryCacheKey("${app.tileUri}#r$retry").build()
+            }
             AsyncImage(
-                req, app.name,
-                Modifier
+                model = req,
+                contentDescription = app.name,
+                modifier = Modifier
                     .size(iconSize)
                     .clip(RoundedCornerShape((iconDp * 0.22f).dp)),
                 contentScale = ContentScale.Crop,
+                onError = { err ->
+                    android.util.Log.w("TileImg", "icon load failed(${app.id}, retry=$retry): ${app.tileUri}", err.result.throwable)
+                    if (retry < 1) retry += 1
+                },
             )
         }
     }
@@ -486,10 +508,14 @@ fun GetButton(state: InstallState?, modifier: Modifier = Modifier, onFocus: (Boo
             when (p) {
                 GetButtonPhase.Idle -> {
                     val label = when (state) {
-                        is InstallState.Installed -> if (state.update) "更新" else "打开"
-                        is InstallState.Incompatible -> "不支持"
-                        is InstallState.Failed -> "重试"
-                        else -> "获取"
+                        is InstallState.Installed -> if (state.update) {
+                            androidx.compose.ui.res.stringResource(com.xingxuan.tv.R.string.action_update)
+                        } else {
+                            androidx.compose.ui.res.stringResource(com.xingxuan.tv.R.string.action_open)
+                        }
+                        is InstallState.Incompatible -> androidx.compose.ui.res.stringResource(com.xingxuan.tv.R.string.action_unsupported)
+                        is InstallState.Failed -> androidx.compose.ui.res.stringResource(com.xingxuan.tv.R.string.action_retry)
+                        else -> androidx.compose.ui.res.stringResource(com.xingxuan.tv.R.string.action_get)
                     }
                     val dot = state is InstallState.Installed && state.update
                     val retry = state is InstallState.Failed
@@ -516,7 +542,7 @@ fun GetButton(state: InstallState?, modifier: Modifier = Modifier, onFocus: (Boo
                             trackColor = Palette.espresso.copy(alpha = 0.14f),
                             size = 28.dp,
                         )
-                        Txt("连接中", ts(26, 600, Palette.espresso, tracking = 0.01f), maxLines = 1)
+                        Txt(androidx.compose.ui.res.stringResource(com.xingxuan.tv.R.string.phase_connecting), ts(26, 600, Palette.espresso, tracking = 0.01f), maxLines = 1)
                     }
                 }
 
@@ -542,7 +568,7 @@ fun GetButton(state: InstallState?, modifier: Modifier = Modifier, onFocus: (Boo
                                 indeterminate = isIndeterminate,
                                 focused = focused,
                             )
-                            Txt("下载中", ts(24, 600, Palette.espresso.copy(alpha = 0.90f)), maxLines = 1)
+                            Txt(androidx.compose.ui.res.stringResource(com.xingxuan.tv.R.string.phase_downloading), ts(24, 600, Palette.espresso.copy(alpha = 0.90f)), maxLines = 1)
                         }
                         Txt(
                             pctText,
@@ -559,7 +585,7 @@ fun GetButton(state: InstallState?, modifier: Modifier = Modifier, onFocus: (Boo
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
                         StarlightVerifyIcon(size = 30.dp)
-                        Txt("安全校验中", ts(25, 600, Color(0xFF1E1B4B)), maxLines = 1)
+                        Txt(androidx.compose.ui.res.stringResource(com.xingxuan.tv.R.string.phase_verifying), ts(25, 600, Color(0xFF1E1B4B)), maxLines = 1)
                     }
                 }
 
@@ -573,7 +599,7 @@ fun GetButton(state: InstallState?, modifier: Modifier = Modifier, onFocus: (Boo
                             trackColor = Palette.espresso.copy(alpha = 0.16f),
                             size = 28.dp,
                         )
-                        Txt("安装中", ts(26, 600, Palette.espresso), maxLines = 1)
+                        Txt(androidx.compose.ui.res.stringResource(com.xingxuan.tv.R.string.phase_installing), ts(26, 600, Palette.espresso), maxLines = 1)
                     }
                 }
             }
@@ -949,7 +975,7 @@ fun CollectionCard(collection: Collection, apps: List<AppEntry>, onClick: () -> 
             }
         }
         Column(Modifier.align(Alignment.BottomStart).padding(start = 48.dp, bottom = 44.dp)) {
-            Txt("专题 · ${apps.size} 款", ts(22, 500, Color.White.copy(alpha = 0.78f)))
+            Txt(androidx.compose.ui.res.stringResource(com.xingxuan.tv.R.string.collection_count, apps.size), ts(22, 500, Color.White.copy(alpha = 0.78f)))
             Txt(collection.title, ts(48, 600, Color.White, tracking = -0.01f), Modifier.padding(top = 8.dp))
             Txt(collection.subtitle, ts(24, 400, Color.White.copy(alpha = 0.84f)), Modifier.padding(top = 6.dp))
         }
@@ -986,6 +1012,15 @@ fun QrCode(text: String, size: Dp, modifier: Modifier = Modifier) {
 fun timeAgo(iso: String): String {
     val t = runCatching { java.time.Instant.parse(iso) }.getOrNull() ?: return ""
     val days = java.time.Duration.between(t, java.time.Instant.now()).toDays()
+    if (com.xingxuan.tv.data.AppLocale.isEnglish) {
+        return when {
+            days <= 0 -> "Today"
+            days == 1L -> "Yesterday"
+            days < 30 -> "${days}d ago"
+            days < 365 -> "${days / 30}mo ago"
+            else -> "${days / 365}y ago"
+        }
+    }
     return when {
         days <= 0 -> "今天"
         days == 1L -> "昨天"
@@ -997,5 +1032,9 @@ fun timeAgo(iso: String): String {
 
 fun dateZh(iso: String): String {
     val t = runCatching { java.time.OffsetDateTime.parse(iso) }.getOrNull() ?: return ""
+    if (com.xingxuan.tv.data.AppLocale.isEnglish) {
+        val fmt = java.time.format.DateTimeFormatter.ofPattern("MMM d, yyyy", java.util.Locale.ENGLISH)
+        return t.format(fmt)
+    }
     return "${t.year} 年 ${t.monthValue} 月 ${t.dayOfMonth} 日"
 }

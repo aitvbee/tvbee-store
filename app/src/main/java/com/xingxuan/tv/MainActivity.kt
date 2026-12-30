@@ -1,10 +1,12 @@
 package com.xingxuan.tv
 
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.lifecycle.lifecycleScope
+import com.xingxuan.tv.data.AppLocale
 import com.xingxuan.tv.ghcp.GenHomeContent
 import com.xingxuan.tv.ui.DesignScale
 import com.xingxuan.tv.ui.Perf
@@ -13,6 +15,10 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLocale.wrapContext(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // Drop savedInstanceState before ComponentActivity restores SavedStateRegistry:
         // we hold no rememberSaveable UI state, and cross-version / Android 9 restores of Compose's

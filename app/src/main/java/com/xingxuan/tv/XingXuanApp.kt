@@ -30,6 +30,7 @@ import java.util.concurrent.TimeUnit
 class XingXuanApp : Application(), SingletonImageLoader.Factory {
     override fun onCreate() {
         super.onCreate()
+        com.xingxuan.tv.data.AppLocale.init(this)
         val am = getSystemService(ActivityManager::class.java)
         val mem = ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
         // 512 MB–1 GB boxes (and anything the system flags as low-RAM) get the light rendering path.

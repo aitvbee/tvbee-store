@@ -20,11 +20,14 @@ import android.os.StrictMode
 import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
+import androidx.annotation.StringRes
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
+import com.xingxuan.tv.R
 import com.xingxuan.tv.data.Abi
 import com.xingxuan.tv.data.ApkAsset
 import com.xingxuan.tv.data.AppEntry
+import com.xingxuan.tv.data.AppLocale
 import com.xingxuan.tv.data.CatalogRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -81,6 +84,9 @@ class InstallManager(
     private val pm: PackageManager = context.packageManager
     private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     private val apkDir = File(context.cacheDir, "apks").apply { mkdirs() }
+
+    private fun str(@StringRes id: Int, vararg args: Any): String =
+        AppLocale.localizedContext(context).getString(id, *args)
 
     private val _states = MutableStateFlow<Map<String, InstallState>>(emptyMap())
     val states: StateFlow<Map<String, InstallState>> = _states.asStateFlow()
@@ -363,7 +369,7 @@ class InstallManager(
         }
         val asset = Abi.pick(app.release.assets)
         if (asset == null) {
-            val reason = Abi.incompatibleReason(app) ?: "这台设备不受支持"
+            val reason = Abi.incompatibleReason(app) ?: str(R.string.install_unsupported_device)
             analytics.event(
                 "install_fail",
                 mapOf(
@@ -445,8 +451,8 @@ class InstallManager(
                         "reason" to reason,
                     ),
                 )
-                set(app.id, InstallState.Failed(e.message ?: "安装失败"))
-                _events.tryEmit(InstallEvent.Message("${app.name}：${e.message ?: "安装失败"}"))
+                set(app.id, InstallState.Failed(e.message ?: str(R.string.install_failed)))
+                _events.tryEmit(InstallEvent.Message("${app.name}: ${e.message ?: str(R.string.install_failed)}"))
             }
         }
     }
@@ -483,14 +489,14 @@ class InstallManager(
                 lastError = e
             }
         }
-        lastError?.let { throw IllegalStateException("无法连接下载服务器，请检查网络后重试") }
+        lastError?.let { throw IllegalStateException(str(R.string.install_server_unreachable)) }
         set(app.id, InstallState.Verifying)
         val digest = md.digest().joinToString("") { "%02x".format(it) }
         if (asset.sha256.isNotEmpty() && !digest.equals(asset.sha256, ignoreCase = true)) {
             part.delete()
-            throw IllegalStateException("校验失败：安装包 SHA-256 校验不一致")
+            throw IllegalStateException(str(R.string.install_sha256_mismatch))
         }
-        if (!part.renameTo(out)) throw IllegalStateException("无法保存安装包")
+        if (!part.renameTo(out)) throw IllegalStateException(str(R.string.install_save_failed))
         return out
     }
 
@@ -544,7 +550,7 @@ class InstallManager(
                             set(app.id, InstallState.Downloading(frac, done, reportedTotal, emaSpeed.toLong(), indeterminate = !knownTotal))
                         }
                     }
-                    if (done == 0L || (knownTotal && done != total)) throw IllegalStateException("下载不完整")
+                    if (done == 0L || (knownTotal && done != total)) throw IllegalStateException(str(R.string.install_download_incomplete))
                     set(app.id, InstallState.Downloading(1f, done, done, emaSpeed.toLong(), indeterminate = false))
                 }
             }
@@ -552,20 +558,20 @@ class InstallManager(
     }
 
     private fun learnFromApk(app: AppEntry, apk: File) {
-        val info = pm.getPackageArchiveInfo(apk.path, 0) ?: throw IllegalStateException("安装包已损坏")
+        val info = pm.getPackageArchiveInfo(apk.path, 0) ?: throw IllegalStateException(str(R.string.install_apk_corrupt))
         prefs.edit {
             putString("pkg.${app.id}", info.packageName)
             putLong("code.${app.id}.${app.release.tag}", info.code())
         }
         val installed = runCatching { pm.getPackageInfo(info.packageName, 0) }.getOrNull() ?: return
         if (installed.code() > info.code()) {
-            throw IllegalStateException("已安装的版本更新（${installed.versionName}），无需降级")
+            throw IllegalStateException(str(R.string.install_downgrade_blocked, installed.versionName ?: ""))
         }
         // Catch a key change here, with a clear message, instead of a bare failure from the system installer.
         val have = signatures(installed.packageName, null)
         val got = signatures(null, apk)
         if (have != null && got != null && have != got) {
-            throw IllegalStateException("安装包的签名与已安装的版本不同，无法覆盖安装，请先卸载旧版本")
+            throw IllegalStateException(str(R.string.install_sig_conflict_local))
         }
     }
 
@@ -698,9 +704,9 @@ class InstallManager(
             // while ACTION_PACKAGE_ADDED / onResume refreshes to Installed upon completion.
             set(app.id, baseState(app))
         } else {
-            val text = "系统安装器不可用，无法启动安装"
+            val text = str(R.string.install_system_unavailable)
             set(app.id, InstallState.Failed(text))
-            _events.tryEmit(InstallEvent.Message("${app.name}：$text"))
+            _events.tryEmit(InstallEvent.Message("${app.name}: $text"))
             analytics.event(
                 "install_fail",
                 mapOf(
@@ -899,9 +905,9 @@ class InstallManager(
         val apk = pendingApks[app.id]
         if (apk == null || !apk.exists()) {
             jobs.remove(app.id)
-            val text = "系统安装确认界面不可用，请重试安装"
+            val text = str(R.string.install_confirm_unavailable)
             set(app.id, InstallState.Failed(text))
-            _events.tryEmit(InstallEvent.Message("${app.name}：$text"))
+            _events.tryEmit(InstallEvent.Message("${app.name}: $text"))
             analytics.event(
                 "install_fail",
                 mapOf(
@@ -957,7 +963,7 @@ class InstallManager(
                 pendingApks.remove(appId)
                 apkDir.listFiles()?.filter { it.name.startsWith("$appId-") }?.forEach { it.delete() }
                 set(appId, baseState(app))
-                _events.tryEmit(InstallEvent.Message("${app.name} 已安装"))
+                _events.tryEmit(InstallEvent.Message(str(R.string.install_success_toast, app.name)))
                 analytics.event(
                     "install_success",
                     mapOf(
@@ -987,13 +993,13 @@ class InstallManager(
                 jobs.remove(appId)
                 pendingApks.remove(appId)
                 val (errType, text) = when (status) {
-                    PackageInstaller.STATUS_FAILURE_CONFLICT -> "signature_conflict" to "与已安装的版本签名不同，请先卸载旧版本"
-                    PackageInstaller.STATUS_FAILURE_INCOMPATIBLE -> "incompatible" to "这台设备无法安装此版本"
-                    PackageInstaller.STATUS_FAILURE_STORAGE -> "storage" to "存储空间不足"
-                    else -> "system_installer" to (message ?: "安装失败")
+                    PackageInstaller.STATUS_FAILURE_CONFLICT -> "signature_conflict" to str(R.string.install_sig_conflict)
+                    PackageInstaller.STATUS_FAILURE_INCOMPATIBLE -> "incompatible" to str(R.string.install_incompatible_version)
+                    PackageInstaller.STATUS_FAILURE_STORAGE -> "storage" to str(R.string.install_no_storage)
+                    else -> "system_installer" to (message ?: str(R.string.install_failed))
                 }
                 set(appId, InstallState.Failed(text))
-                _events.tryEmit(InstallEvent.Message("${app.name}：$text"))
+                _events.tryEmit(InstallEvent.Message("${app.name}: $text"))
                 analytics.event(
                     "install_fail",
                     mapOf(
@@ -1014,13 +1020,13 @@ class InstallManager(
     private fun classifyError(msg: String?): String {
         val m = msg.orEmpty().lowercase()
         return when {
-            "sha-256" in m || "校验" in m -> "sha256"
-            "无法连接" in m || "http " in m || "下载不完整" in m || "timeout" in m || "connect" in m -> "network"
-            "签名" in m -> "signature_conflict"
-            "降级" in m -> "downgrade"
-            "损坏" in m -> "corrupt"
-            "保存" in m || "存储" in m -> "storage"
-            "不支持" in m -> "incompatible"
+            "sha-256" in m || "校验" in m || "verification" in m -> "sha256"
+            "无法连接" in m || "http " in m || "下载不完整" in m || "timeout" in m || "connect" in m || "reach" in m || "incomplete" in m -> "network"
+            "签名" in m || "signature" in m -> "signature_conflict"
+            "降级" in m || "newer version" in m -> "downgrade"
+            "损坏" in m || "corrupt" in m -> "corrupt"
+            "保存" in m || "存储" in m || "storage" in m || "save" in m -> "storage"
+            "不支持" in m || "unsupported" in m || "incompatible" in m -> "incompatible"
             else -> "unknown"
         }
     }

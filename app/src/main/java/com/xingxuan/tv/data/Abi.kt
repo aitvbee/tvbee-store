@@ -32,10 +32,17 @@ object Abi {
 
     fun incompatibleReason(entry: AppEntry): String? {
         val min = entry.minSdk
-        if (min != null && min > Build.VERSION.SDK_INT) return "需要 Android ${sdkName(min)} 或更高版本"
+        val en = AppLocale.isEnglish
+        if (min != null && min > Build.VERSION.SDK_INT) {
+            return if (en) "Requires Android ${sdkName(min)} or later" else "需要 Android ${sdkName(min)} 或更高版本"
+        }
         if (pick(entry.release.assets) == null) {
             val needs = entry.release.assets.flatMap { it.abis.ifEmpty { fromFileName(it.name) } }.distinct()
-            return if (needs.all { it.contains("64") }) "需要 64 位设备" else "这台设备的处理器不受支持"
+            return if (needs.all { it.contains("64") }) {
+                if (en) "Requires a 64-bit device" else "需要 64 位设备"
+            } else {
+                if (en) "Unsupported CPU architecture" else "这台设备的处理器不受支持"
+            }
         }
         return null
     }

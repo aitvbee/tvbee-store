@@ -77,28 +77,51 @@ data class AppEntry(
     val isRemoteIconTile: Boolean get() = tileSource == "remote_icon"
 
     val categoryLabel: String
-        get() = when (category) {
-            "video" -> "影音"
-            "game" -> "游戏"
-            "tool" -> "工具"
-            "launcher" -> "桌面"
-            "screensaver" -> "屏保"
-            "family" -> "家庭"
-            else -> "应用"
+        get() = if (AppLocale.isEnglish) {
+            when (category) {
+                "video" -> "Video"
+                "game" -> "Games"
+                "tool" -> "Tools"
+                "launcher" -> "Launcher"
+                "screensaver" -> "Screensaver"
+                "family" -> "Family"
+                else -> "Apps"
+            }
+        } else {
+            when (category) {
+                "video" -> "影音"
+                "game" -> "游戏"
+                "tool" -> "工具"
+                "launcher" -> "桌面"
+                "screensaver" -> "屏保"
+                "family" -> "家庭"
+                else -> "应用"
+            }
         }
 
     val subCategoryLabel: String
-        get() = SUB_CATEGORY_LABELS[subCategory] ?: categoryLabel
+        get() = (if (AppLocale.isEnglish) SUB_CATEGORY_LABELS_EN[subCategory] else SUB_CATEGORY_LABELS[subCategory]) ?: categoryLabel
 
     /** Primary micro-badge shown on tiles and detail pages to highlight differentiation. */
     val primaryBadge: String?
-        get() = when {
-            isGitHub && "noads" in tags -> "开源无广"
-            isGitHub -> "GitHub 开源"
-            "nas" in tags -> "NAS 必备"
-            "official" in tags -> "官方"
-            "commercial" in tags -> "商用"
-            else -> null
+        get() = if (AppLocale.isEnglish) {
+            when {
+                isGitHub && "noads" in tags -> "Ad-Free"
+                isGitHub -> "Open Source"
+                "nas" in tags -> "NAS Pick"
+                "official" in tags -> "Official"
+                "commercial" in tags -> "Pro"
+                else -> null
+            }
+        } else {
+            when {
+                isGitHub && "noads" in tags -> "开源无广"
+                isGitHub -> "GitHub 开源"
+                "nas" in tags -> "NAS 必备"
+                "official" in tags -> "官方"
+                "commercial" in tags -> "商用"
+                else -> null
+            }
         }
 
     /** Bundled tiles are asset paths; tiles of remote catalog apps are URLs. */
@@ -127,6 +150,29 @@ val SUB_CATEGORY_LABELS: Map<String, String> = mapOf(
     "fitness_dance" to "健身广场舞",
     "smart_home" to "安防居家",
     "news_finance" to "新闻财经",
+)
+
+val SUB_CATEGORY_LABELS_EN: Map<String, String> = mapOf(
+    "vod_main" to "Streaming VOD",
+    "theater_player" to "Media Player",
+    "music_ktv" to "Music & KTV",
+    "clean_client" to "Clean Client",
+    "opera_sports" to "Sports & Kids",
+    "cloud_stream" to "Cloud Gaming",
+    "emulator" to "Retro Emulator",
+    "casual_board" to "Casual & Board",
+    "action_rpg" to "Action & RPG",
+    "cast_transfer" to "Cast & Share",
+    "cloud_nas" to "Cloud & NAS",
+    "launcher_screen" to "Launcher",
+    "system_net" to "System & Net",
+    "input_office" to "Browser & IME",
+    "commercial" to "Commercial",
+    "kids_early" to "Kids Learning",
+    "k12_study" to "Education",
+    "fitness_dance" to "Fitness",
+    "smart_home" to "Smart Home",
+    "news_finance" to "News & Finance",
 )
 
 @Serializable
@@ -175,7 +221,7 @@ fun formatStars(n: Int): String = when {
 }
 
 fun formatSize(bytes: Long): String {
-    if (bytes <= 0L) return "未知"
+    if (bytes <= 0L) return if (AppLocale.isEnglish) "Unknown" else "未知"
     val mb = bytes / 1048576.0
     return if (mb >= 100) "${mb.toInt()} MB" else "${"%.1f".format(mb)} MB"
 }

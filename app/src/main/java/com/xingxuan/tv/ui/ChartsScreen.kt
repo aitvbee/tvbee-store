@@ -51,12 +51,15 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.annotation.StringRes
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import com.xingxuan.tv.R
 import com.xingxuan.tv.data.AppEntry
 import com.xingxuan.tv.data.Catalog
 import com.xingxuan.tv.data.formatDownloads
@@ -66,20 +69,20 @@ import kotlinx.coroutines.launch
 
 private data class ChartBoard(
     val id: String,
-    val label: String,
-    val title: String,
-    val subtitle: String,
+    @StringRes val labelRes: Int,
+    @StringRes val titleRes: Int,
+    @StringRes val subtitleRes: Int,
     val accent: Color,
     val isGitHubBoard: Boolean = false,
 )
 
 private val CHART_BOARDS = listOf(
-    ChartBoard("overall", "热播总榜", "全站装机热榜", "综合大屏人气与口碑排序", Color(0xFFC8860B)),
-    ChartBoard("video", "影音榜", "客厅影音热榜", "正版剧综与大屏影院人气排行", Color(0xFFE11D48)),
-    ChartBoard("music", "音乐 K 歌", "客厅音乐与 K 歌榜", "无损曲库与家庭 KTV 热门排行", Color(0xFF7C3AED)),
-    ChartBoard("game", "游戏榜", "大屏游戏人气榜", "云游戏、体感与休闲棋牌排行", Color(0xFF059669)),
-    ChartBoard("tool", "效率工具", "装机效率与 NAS 榜", "私有云、网盘、投屏与工具排行", Color(0xFF2563EB)),
-    ChartBoard("github", "GitHub 星标", "GitHub 开源星标榜", "开源大屏应用 Star 荣誉排行", Color(0xFF334155), isGitHubBoard = true),
+    ChartBoard("overall", R.string.chart_overall_label, R.string.chart_overall_title, R.string.chart_overall_subtitle, Color(0xFFC8860B)),
+    ChartBoard("video", R.string.chart_video_label, R.string.chart_video_title, R.string.chart_video_subtitle, Color(0xFFE11D48)),
+    ChartBoard("music", R.string.chart_music_label, R.string.chart_music_title, R.string.chart_music_subtitle, Color(0xFF7C3AED)),
+    ChartBoard("game", R.string.chart_game_label, R.string.chart_game_title, R.string.chart_game_subtitle, Color(0xFF059669)),
+    ChartBoard("tool", R.string.chart_tool_label, R.string.chart_tool_title, R.string.chart_tool_subtitle, Color(0xFF2563EB)),
+    ChartBoard("github", R.string.chart_github_label, R.string.chart_github_title, R.string.chart_github_subtitle, Color(0xFF334155), isGitHubBoard = true),
 )
 
 // Sculptural metallic gradients for TOP 1 / 2 / 3 breakout numerals
@@ -229,8 +232,8 @@ fun ChartsScreen(
                         verticalAlignment = Alignment.Bottom,
                         horizontalArrangement = Arrangement.spacedBy(18.dp),
                     ) {
-                        Txt(board.title, ts(40, 700, Palette.text, tracking = -0.025f), maxLines = 1)
-                        Txt(board.subtitle, ts(20, 400, Palette.secondary), Modifier.padding(bottom = 4.dp), maxLines = 1)
+                        Txt(stringResource(board.titleRes), ts(40, 700, Palette.text, tracking = -0.025f), maxLines = 1)
+                        Txt(stringResource(board.subtitleRes), ts(20, 400, Palette.secondary), Modifier.padding(bottom = 4.dp), maxLines = 1)
                     }
                     Txt("TOP ${apps.size}", ts(22, 600, Palette.tertiary, tracking = 0.06f), Modifier.padding(bottom = 4.dp))
                 }
@@ -320,11 +323,12 @@ fun ChartsScreen(
         if (rest.isNotEmpty()) {
             item("charts_rest_title") {
                 Column(Modifier.fillMaxWidth().padding(top = 42.dp, bottom = 4.dp)) {
-                    SectionTitle("更多上榜", "TOP 10 – ${9 + rest.size}")
+                    SectionTitle(stringResource(R.string.chart_more_ranked), "TOP 10 – ${9 + rest.size}")
                 }
             }
             rest.chunked(4).forEachIndexed { r, rowApps ->
                 item("charts_rest_${board.id}_$r") {
+                    val ossBadge = stringResource(R.string.badge_opensource)
                     Row(
                         Modifier
                             .fillMaxWidth()
@@ -343,7 +347,7 @@ fun ChartsScreen(
                             val caption = when {
                                 board.isGitHubBoard && dlTotal > 0L -> "★ ${formatStars(a.stars)} · ↓ ${formatDownloads(dlTotal)}"
                                 board.isGitHubBoard -> "★ ${formatStars(a.stars)} · ${a.subCategoryLabel}"
-                                dlTotal > 0L -> "${a.subCategoryLabel} · 已下载 ${formatDownloads(dlTotal)}"
+                                dlTotal > 0L -> stringResource(R.string.chart_downloaded_caption, a.subCategoryLabel, formatDownloads(dlTotal))
                                 else -> "${a.subCategoryLabel} · ${a.subtitle.take(10)}"
                             }
                             AppTile(
@@ -352,7 +356,7 @@ fun ChartsScreen(
                                 width = 384.dp,
                                 caption = caption,
                                 rank = rank,
-                                tag = if (a.isGitHub) "开源" else a.primaryBadge,
+                                tag = if (a.isGitHub) ossBadge else a.primaryBadge,
                                 badge = (states[a.id] as? InstallState.Installed)?.update == true,
                                 modifier = Modifier.focusRequester(req).chartCardDpad(rank),
                             )
@@ -399,7 +403,7 @@ private fun ChartBoardSelector(
                     right = if (idx == boards.lastIndex) FocusRequester.Cancel else requesters[idx + 1]
                 }
             PillButton(
-                b.label,
+                stringResource(b.labelRes),
                 modifier = pillMod,
                 height = 50.dp,
                 selected = idx == selectedIdx,
@@ -548,7 +552,7 @@ private fun TopThreeBreakoutCard(
                             ) {
                                 if (installed) {
                                     Box(Modifier.size(7.dp).clip(CircleShape).background(Color(0xFF16A34A)))
-                                    Txt("已安装", ts(13, 600, Color(0xFF15803D)), maxLines = 1)
+                                    Txt(stringResource(R.string.badge_installed), ts(13, 600, Color(0xFF15803D)), maxLines = 1)
                                 }
                                 if (dlTotal > 0L) {
                                     Txt("↓ ${formatDownloads(dlTotal)}", ts(13, 600, Palette.secondary), maxLines = 1)
@@ -695,7 +699,7 @@ private fun BreakoutRankCard(
                             ) {
                                 if (installed) {
                                     Box(Modifier.size(6.dp).clip(CircleShape).background(Color(0xFF16A34A)))
-                                    Txt("已安装", ts(12, 600, Color(0xFF15803D)), maxLines = 1)
+                                    Txt(stringResource(R.string.badge_installed), ts(12, 600, Color(0xFF15803D)), maxLines = 1)
                                 }
                                 if (dlTotal > 0L) {
                                     Txt("↓ ${formatDownloads(dlTotal)}", ts(12, 600, Palette.secondary), maxLines = 1)

@@ -26,6 +26,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.TextUnitType
@@ -60,9 +61,9 @@ fun UpdateDialog(self: AppEntry, state: InstallState?, onDismiss: () -> Unit) {
                 painterResource(R.mipmap.ic_launcher), null,
                 Modifier.size(128.dp).graphicsLayer { shadowElevation = 14.dp.toPx(); shape = RoundedCornerShape(30.dp); clip = false },
             )
-            Txt("TVBee市场 ${self.release.tag.removePrefix("v").take(16)}", ts(40, 600), Modifier.padding(top = 30.dp))
+            Txt(stringResource(R.string.update_dialog_title, self.release.tag.removePrefix("v").take(16)), ts(40, 600), Modifier.padding(top = 30.dp))
             Txt(
-                listOfNotNull("新版本", size?.takeIf { it > 0 }?.let(::formatSize)).joinToString(" · "),
+                listOfNotNull(stringResource(R.string.update_dialog_new_version), size?.takeIf { it > 0 }?.let(::formatSize)).joinToString(" · "),
                 ts(24, 400, Palette.secondary), Modifier.padding(top = 8.dp),
             )
             if (notes.isNotEmpty()) {
@@ -80,7 +81,7 @@ fun UpdateDialog(self: AppEntry, state: InstallState?, onDismiss: () -> Unit) {
             Column(Modifier.padding(top = 26.dp), verticalArrangement = Arrangement.spacedBy(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 PillButton(primaryLabel(state), Modifier.focusRequester(first), minWidth = 520.dp, height = 76.dp,
                     enabled = state != InstallState.Verifying && state != InstallState.Installing) { nav.primary(self) }
-                PillButton("稍后", minWidth = 520.dp, height = 76.dp, onClick = onDismiss)
+                PillButton(stringResource(R.string.action_later), minWidth = 520.dp, height = 76.dp, onClick = onDismiss)
             }
             (state as? InstallState.Failed)?.let {
                 Txt(it.message, ts(22, 400, Palette.secondary), Modifier.padding(top = 20.dp), maxLines = 2)
@@ -90,10 +91,15 @@ fun UpdateDialog(self: AppEntry, state: InstallState?, onDismiss: () -> Unit) {
     LaunchedEffect(Unit) { delay(60); runCatching { first.requestFocus() } }
 }
 
+@Composable
 private fun primaryLabel(state: InstallState?): String = when (state) {
-    is InstallState.Downloading -> if (state.indeterminate || state.bytes == 0L) "下载中… · 按下取消" else "下载中 ${(state.progress * 100).toInt()}% · 按下取消"
-    InstallState.Verifying -> "正在校验…"
-    InstallState.Installing -> "正在安装…"
-    is InstallState.Failed -> "重试"
-    else -> "立即更新"
+    is InstallState.Downloading -> if (state.indeterminate || state.bytes == 0L) {
+        stringResource(R.string.update_btn_downloading_indet)
+    } else {
+        stringResource(R.string.update_btn_downloading_pct, (state.progress * 100).toInt())
+    }
+    InstallState.Verifying -> stringResource(R.string.update_btn_verifying)
+    InstallState.Installing -> stringResource(R.string.update_btn_installing)
+    is InstallState.Failed -> stringResource(R.string.action_retry)
+    else -> stringResource(R.string.action_update_now)
 }

@@ -86,10 +86,13 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.annotation.StringRes
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.xingxuan.tv.R
 import com.xingxuan.tv.XingXuanApp
 import com.xingxuan.tv.data.Analytics
 import com.xingxuan.tv.data.AppDownloadStats
@@ -103,15 +106,15 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.coroutineScope
 
-enum class Tab(val label: String) {
-    GitHub("社区星选"),
-    Home("首页"),
-    Charts("排行"),
-    Video("影音"),
-    Games("游戏"),
-    Tools("工具"),
-    Family("家庭"),
-    Search("搜索"),
+enum class Tab(@StringRes val labelRes: Int) {
+    GitHub(R.string.tab_github),
+    Home(R.string.tab_home),
+    Charts(R.string.tab_charts),
+    Video(R.string.tab_video),
+    Games(R.string.tab_games),
+    Tools(R.string.tab_tools),
+    Family(R.string.tab_family),
+    Search(R.string.tab_search),
 }
 
 sealed interface Route {
@@ -213,6 +216,7 @@ fun Root(app: XingXuanApp, initialSplash: Boolean = false) {
         if (appId != null) app.installs.onStoragePermissionResult(appId, granted)
     }
     var updateOpen by remember { mutableStateOf(false) }
+    var exitOpen by remember { mutableStateOf(false) }
 
     @OptIn(ExperimentalFoundationApi::class)
     val lists = remember { Tab.entries.associateWith { LazyListState(prefetchStrategy = LazyListPrefetchStrategy(nestedPrefetchItemCount = 2)) } }
@@ -247,13 +251,14 @@ fun Root(app: XingXuanApp, initialSplash: Boolean = false) {
     val showTab: (Tab) -> Unit = { t -> pendingTab.value = t; go(t) }
     val focusPage: (Tab) -> Boolean = { t -> entryFocus.getValue(t).tryFocus() || contentFocus.getValue(t).tryFocus() }
 
+    val cannotOpenMsg = stringResource(R.string.toast_cannot_open)
     val start: (Intent) -> Unit = { i ->
         try {
             context.startActivity(i)
         } catch (_: ActivityNotFoundException) {
-            toast = "这台设备上无法打开"
+            toast = cannotOpenMsg
         } catch (_: SecurityException) {
-            toast = "这台设备上无法打开"
+            toast = cannotOpenMsg
         }
     }
     val prefetchJob = remember { arrayOfNulls<Job>(1) }
@@ -442,7 +447,7 @@ fun Root(app: XingXuanApp, initialSplash: Boolean = false) {
         app.self.entry.collect { e ->
             if (e != null && app.self.announceOnce(e)) {
                 delay(1200)
-                if (menuFor == null && qr == null && permissionPrompt == null) {
+                if (menuFor == null && qr == null && permissionPrompt == null && !exitOpen) {
                     updateOpen = true
                     app.analytics.event("self_update_prompt", mapOf("version" to e.release.tag))
                 }
@@ -458,7 +463,7 @@ fun Root(app: XingXuanApp, initialSplash: Boolean = false) {
         }
     }
 
-    BackHandler(enabled = !splashVisible && menuFor == null && qr == null && permissionPrompt == null) {
+    BackHandler(enabled = !splashVisible && menuFor == null && qr == null && permissionPrompt == null && !exitOpen) {
         when {
             stack.isNotEmpty() -> stack.removeAt(stack.lastIndex)
             !tabBarFocused -> scope.launch {
@@ -468,7 +473,7 @@ fun Root(app: XingXuanApp, initialSplash: Boolean = false) {
             tab != Tab.Home || pendingTab.value != Tab.Home -> {
                 showTab(Tab.Home); scope.launch { tabFocus.getValue(Tab.Home).requestFocus() }
             }
-            else -> (context as? Activity)?.finish()
+            else -> exitOpen = true
         }
     }
 
@@ -636,14 +641,26 @@ fun Root(app: XingXuanApp, initialSplash: Boolean = false) {
         menuFor?.let { a -> AppMenu(a, states[a.id], onDismiss = { menuFor = null }) }
         qr?.let { (title, url) -> QrDialog(title, url) { qr = null } }
         if (updateOpen) selfUpdate?.let { s -> UpdateDialog(s, states[s.id]) { updateOpen = false } }
+        if (exitOpen) {
+            val downloading = states.values.any { it is InstallState.Downloading || it is InstallState.Verifying }
+            ExitDialog(
+                downloading = downloading,
+                onConfirm = {
+                    exitOpen = false
+                    (context as? Activity)?.finish()
+                },
+                onDismiss = { exitOpen = false },
+            )
+        }
         permissionPrompt?.let { prompt ->
             val direct = app.installs.unknownSourcesIsDirect
+            val allowUnknownMsg = stringResource(R.string.toast_allow_unknown_in_settings)
             PermissionDialog(
                 direct = direct,
                 onGo = {
                     permissionPrompt = null
                     if (!app.installs.openUnknownSources(context)) {
-                        toast = "请在系统设置中允许安装未知来源应用"
+                        toast = allowUnknownMsg
                     }
                 },
                 onContinue = if (!direct) {
@@ -723,15 +740,16 @@ private val PageGlideIn get() = tween<Float>(if (Perf.lite) 180 else 360, easing
 private const val ENTER_SHIFT = 1f / 24
 private const val EXIT_SHIFT = 1f / 48
 
+@Composable
 fun categoryTitle(c: String) = when (c) {
-    "github" -> "社区星选"
-    "video" -> "影音播放"
-    "game" -> "游戏模拟"
-    "tool" -> "实用工具"
-    "family" -> "家庭生活"
-    "launcher" -> "电视桌面"
-    "screensaver" -> "屏保壁纸"
-    else -> "应用"
+    "github" -> stringResource(R.string.cat_github)
+    "video" -> stringResource(R.string.cat_video)
+    "game" -> stringResource(R.string.cat_game)
+    "tool" -> stringResource(R.string.cat_tool)
+    "family" -> stringResource(R.string.cat_family)
+    "launcher" -> stringResource(R.string.cat_launcher)
+    "screensaver" -> stringResource(R.string.cat_screensaver)
+    else -> stringResource(R.string.cat_default)
 }
 
 // ------------------------------------------------------------------ tab bar
@@ -858,7 +876,7 @@ private fun TvBeeMiniMark(modifier: Modifier = Modifier) {
         Column {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                 Txt("TVBee", ts(23, 700, Palette.text, tracking = -0.03f))
-                Txt("市场", ts(20, 600, Palette.secondary))
+                Txt(stringResource(R.string.brand_suffix), ts(20, 600, Palette.secondary))
             }
         }
     }
@@ -904,7 +922,7 @@ private fun TabItem(
         }
         Box(Modifier.padding(horizontal = if (t == Tab.Search) 24.dp else 28.dp)) {
             if (t == Tab.Search) SearchGlyph(color, 30)
-            else Txt(t.label, ts(28, if (focused || selected) 600 else 500, color))
+            else Txt(stringResource(t.labelRes), ts(28, if (focused || selected) 600 else 500, color))
         }
         // Restrained honey-gold active indicator bar under the current tab while focus is down inside the page.
         if (selected && !barFocused && !focused) {
@@ -960,24 +978,24 @@ private fun AppMenu(app: AppEntry, state: InstallState?, onDismiss: () -> Unit) 
             Txt(app.name, ts(34, 600), Modifier.padding(top = 26.dp))
             Txt(app.subtitle, ts(22, 400, Palette.secondary), Modifier.padding(top = 6.dp, bottom = 30.dp))
             val primaryLabel = when (state) {
-                is InstallState.Installed -> if (state.update) "更新到 ${app.release.tag}" else "打开"
-                is InstallState.Downloading -> "取消下载"
+                is InstallState.Installed -> if (state.update) stringResource(R.string.action_update_to, app.release.tag) else stringResource(R.string.action_open)
+                is InstallState.Downloading -> stringResource(R.string.action_cancel_download)
                 is InstallState.Incompatible -> null
                 InstallState.Verifying, InstallState.Installing -> null
-                else -> "获取"
+                else -> stringResource(R.string.action_get)
             }
             Column(verticalArrangement = Arrangement.spacedBy(18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 if (primaryLabel != null) {
                     PillButton(primaryLabel, Modifier.focusRequester(first), minWidth = 460.dp, height = 72.dp) { onDismiss(); nav.primary(app) }
                 }
-                PillButton("查看详情", if (primaryLabel == null) Modifier.focusRequester(first) else Modifier, minWidth = 460.dp, height = 72.dp) {
+                PillButton(stringResource(R.string.action_view_details), if (primaryLabel == null) Modifier.focusRequester(first) else Modifier, minWidth = 460.dp, height = 72.dp) {
                     onDismiss(); nav.openApp(app, "menu")
                 }
                 if (state is InstallState.Installed) {
-                    PillButton("卸载", minWidth = 460.dp, height = 72.dp) { onDismiss(); nav.uninstall(app) }
+                    PillButton(stringResource(R.string.action_uninstall), minWidth = 460.dp, height = 72.dp) { onDismiss(); nav.uninstall(app) }
                 }
                 if (app.isGitHub && app.repoUrl.isNotBlank()) {
-                    PillButton("源码仓库", minWidth = 460.dp, height = 72.dp) { onDismiss(); nav.showQr(app.name, app.repoUrl) }
+                    PillButton(stringResource(R.string.action_source_repo), minWidth = 460.dp, height = 72.dp) { onDismiss(); nav.showQr(app.name, app.repoUrl) }
                 }
             }
         }
@@ -992,15 +1010,44 @@ private fun QrDialog(title: String, url: String, onDismiss: () -> Unit) {
         Column(Modifier.width(560.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Txt(title, ts(34, 600))
             Txt(
-                if ("github.com" in url) "用手机扫码查看源码仓库" else "用手机扫码查看应用来源页",
+                if ("github.com" in url) stringResource(R.string.qr_scan_github) else stringResource(R.string.qr_scan_source),
                 ts(22, 400, Palette.secondary), Modifier.padding(top = 8.dp, bottom = 30.dp),
             )
             Box(Modifier.background(Color.White, RoundedCornerShape(20.dp)).padding(22.dp)) { QrCode(url, 300.dp) }
             Txt(url.removePrefix("https://").removePrefix("http://"), ts(22, 500, Palette.secondary), Modifier.padding(top = 24.dp, bottom = 30.dp), maxLines = 1)
-            PillButton("好", Modifier.focusRequester(ok), minWidth = 240.dp, height = 72.dp, onClick = onDismiss)
+            PillButton(stringResource(R.string.action_ok), Modifier.focusRequester(ok), minWidth = 240.dp, height = 72.dp, onClick = onDismiss)
         }
     }
     LaunchedEffect(Unit) { delay(60); runCatching { ok.requestFocus() } }
+}
+
+@Composable
+private fun ExitDialog(downloading: Boolean, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    val confirm = remember { FocusRequester() }
+    DialogPanel(onDismiss) {
+        Column(Modifier.width(640.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            androidx.compose.foundation.Image(
+                androidx.compose.ui.res.painterResource(R.mipmap.ic_launcher),
+                null,
+                Modifier.size(88.dp).graphicsLayer {
+                    shadowElevation = 12.dp.toPx()
+                    shape = RoundedCornerShape(22.dp)
+                    clip = false
+                },
+            )
+            Txt(stringResource(R.string.exit_dialog_title), ts(36, 600), Modifier.padding(top = 24.dp))
+            Txt(
+                stringResource(if (downloading) R.string.exit_dialog_message_downloading else R.string.exit_dialog_message),
+                ts(24, 400, Palette.secondary, lineHeight = androidx.compose.ui.unit.TextUnit(36f, androidx.compose.ui.unit.TextUnitType.Sp)),
+                Modifier.padding(top = 12.dp, bottom = 36.dp),
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                PillButton(stringResource(R.string.exit_btn_confirm), Modifier.focusRequester(confirm), minWidth = 230.dp, height = 72.dp, onClick = onConfirm)
+                PillButton(stringResource(R.string.exit_btn_stay), minWidth = 230.dp, height = 72.dp, onClick = onDismiss)
+            }
+        }
+    }
+    LaunchedEffect(Unit) { delay(60); runCatching { confirm.requestFocus() } }
 }
 
 @Composable
@@ -1008,21 +1055,21 @@ private fun PermissionDialog(direct: Boolean, onGo: () -> Unit, onContinue: (() 
     val go = remember { FocusRequester() }
     DialogPanel(onDismiss) {
         Column(Modifier.width(780.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Txt("允许安装应用", ts(38, 600))
+            Txt(stringResource(R.string.perm_dialog_title), ts(38, 600))
             Txt(
-                if (direct) "安装应用前，需要允许「TVBee市场」安装未知来源的应用。打开开关后按返回键回来即可。"
-                else "安装应用前，请确保在系统设置「账号与安全 / 安全和限制」中开启「允许安装未知来源的应用」。如果已经开启，可直接选择「继续安装」。",
+                if (direct) stringResource(R.string.perm_dialog_direct)
+                else stringResource(R.string.perm_dialog_indirect),
                 ts(26, 400, Palette.secondary, lineHeight = androidx.compose.ui.unit.TextUnit(40f, androidx.compose.ui.unit.TextUnitType.Sp)),
                 Modifier.padding(top = 18.dp, bottom = 40.dp),
             )
             Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                 if (onContinue != null) {
-                    PillButton("继续安装", Modifier.focusRequester(go), minWidth = 220.dp, height = 72.dp, onClick = onContinue)
-                    PillButton("去设置", minWidth = 200.dp, height = 72.dp, onClick = onGo)
-                    PillButton("取消", minWidth = 160.dp, height = 72.dp, onClick = onDismiss)
+                    PillButton(stringResource(R.string.perm_btn_continue), Modifier.focusRequester(go), minWidth = 220.dp, height = 72.dp, onClick = onContinue)
+                    PillButton(stringResource(R.string.perm_btn_settings), minWidth = 200.dp, height = 72.dp, onClick = onGo)
+                    PillButton(stringResource(R.string.action_cancel), minWidth = 160.dp, height = 72.dp, onClick = onDismiss)
                 } else {
-                    PillButton("去设置", Modifier.focusRequester(go), minWidth = 240.dp, height = 72.dp, onClick = onGo)
-                    PillButton("以后再说", minWidth = 240.dp, height = 72.dp, onClick = onDismiss)
+                    PillButton(stringResource(R.string.perm_btn_settings), Modifier.focusRequester(go), minWidth = 240.dp, height = 72.dp, onClick = onGo)
+                    PillButton(stringResource(R.string.action_maybe_later), minWidth = 240.dp, height = 72.dp, onClick = onDismiss)
                 }
             }
         }
