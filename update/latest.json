@@ -1,15 +1,15 @@
-{"sig":"MEQCIFD5OU039M+a4qIpLQkczencmrV2Ti+JSHXlk81v/w9jAiAEgCu6kj708CwQF5PICvEfo0wUBZK2Jki25VwcfwgOeQ==",
- "tag": "v1.6.0",
- "name": "TVBee 商店 v1.6.0",
- "publishedAt": "2026-12-29T12:02:52Z",
- "url": "https://github.com/aitvbee/tvbee-store/releases/tag/v1.6.0",
- "body": "## TVBee 商店 v1.6.0\n\n- 兼容 Android 6.0+ 老款电视（最低系统降至 API 23，内置 ISRG Root X1 证书修复旧机 HTTPS 握手）\n- 修复小米电视 Android 14 卡在「安装中」与 TCL Android 9 报「解析软件包时出现问题」，全面加固电视系统安装器兼容性\n- 大幅优化首页与各分区列表滚动流畅度、图片解码与遥控器焦点缩放手感\n\n**SHA-256**: `20248f43c1a963dc865e67a02b3399321a67a834d6f72b76edc71f0ac3085ccd`\n",
+{"sig":"MEYCIQCrjQPggftHke7KFbGJu+QMTd0PgtOwRnU4klw49G3ScAIhAIK5JG1leyX5GHfW4akBNih4i+kTS6ZEieipBL41YYJn",
+ "tag": "v1.6.1",
+ "name": "TVBee 商店 v1.6.1",
+ "publishedAt": "2026-12-30T01:31:48Z",
+ "url": "https://github.com/aitvbee/tvbee-store/releases/tag/v1.6.1",
+ "body": "## TVBee 商店 v1.6.1\n\n- 修复小米电视等无按应用「未知来源」授权页的机型卡在「允许安装应用」弹窗无法下载安装的问题（#5），提供「继续安装」放行并直走系统安装器\n\n**SHA-256**: `5c3fd5a76395d013f8493584433c29854a4bce7cc930b9f32965e082381379a6`\n",
  "assets": [
   {
-   "name": "tvbee-store-v1.6.0.apk",
-   "size": 6527850,
-   "sha256": "20248f43c1a963dc865e67a02b3399321a67a834d6f72b76edc71f0ac3085ccd",
-   "url": "https://store.tvbee.net/update/tvbee-store-v1.6.0.apk"
+   "name": "tvbee-store-v1.6.1.apk",
+   "size": 6527853,
+   "sha256": "5c3fd5a76395d013f8493584433c29854a4bce7cc930b9f32965e082381379a6",
+   "url": "https://store.tvbee.net/update/tvbee-store-v1.6.1.apk"
   }
  ]
 }
