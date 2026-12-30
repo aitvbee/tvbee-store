@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  <a href="https://store.tvbee.net/update/tvbee-store.apk"><b>高速直链下载 v1.6.0（6.2 MB）</b></a>
+  <a href="https://store.tvbee.net/update/tvbee-store.apk"><b>高速直链下载 v1.6.1（6.2 MB）</b></a>
   &nbsp;·&nbsp;
   <a href="https://github.com/aitvbee/tvbee-store/releases/latest/download/tvbee-store.apk">GitHub 备用下载</a>
   &nbsp;·&nbsp;

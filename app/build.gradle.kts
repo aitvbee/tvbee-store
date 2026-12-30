@@ -17,8 +17,8 @@ android {
         minSdk = 23          // 兼容 Android 6.0+ 电视；API < 26 自动回退非可变字体与旧式安装器
         targetSdk = 35
         // tools/release.sh bumps these; a GitHub Release tagged v<versionName> is what installed copies update to.
-        versionCode = 9
-        versionName = "1.6.0"
+        versionCode = 10
+        versionName = "1.6.1"
         // TV boxes are ARM; the 友盟 SDK would otherwise add x86 / x86_64 native libraries too.
         ndk { abiFilters += listOf("armeabi-v7a", "arm64-v8a") }
         // 友盟+ U-App: analytics.properties, not committed. Without it the build collects nothing.
