@@ -258,10 +258,7 @@ class Analytics(private val context: Context) {
         val endpoints = if (loopback != null) {
             listOf("$loopback/api/events")
         } else {
-            listOf(
-                "${SelfUpdater.STORE_API_BASE}/api/events",
-                "${SelfUpdater.STORE_WEB_BASE}/api/events",
-            )
+            StoreEndpoints.orderedApiBases().map { "$it/api/events" }
         }
 
         for (url in endpoints) {
@@ -271,10 +268,17 @@ class Analytics(private val context: Context) {
                     .post(bodyStr.toRequestBody(JSON_MEDIA_TYPE))
                     .build()
                 client.newCall(req).execute().use { resp ->
-                    if (resp.isSuccessful) return true
+                    if (resp.isSuccessful) {
+                        if (loopback == null) StoreEndpoints.recordApiSuccess(url)
+                        return true
+                    }
+                    if (loopback == null && (resp.code >= 500 || resp.code == 403)) {
+                        StoreEndpoints.recordApiFailure(url)
+                    }
                     Log.w(TAG, "postBatch $url -> HTTP ${resp.code}")
                 }
             } catch (e: Exception) {
+                if (loopback == null) StoreEndpoints.recordApiFailure(url)
                 Log.w(TAG, "postBatch $url failed: ${e.message}")
             }
         }

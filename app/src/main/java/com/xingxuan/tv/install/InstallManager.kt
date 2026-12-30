@@ -465,36 +465,35 @@ class InstallManager(
         val part = File(out.path + ".part")
         val md = MessageDigest.getInstance("SHA-256")
         set(app.id, InstallState.Downloading(0f, 0L, asset.size, 0L, indeterminate = asset.size <= 0L))
-        // Automatic TVBee Store dual-domain failover (store.tvbee.net -> store.tvbee.im -> dl.tvbee.net/store)
-        val matchedBase = com.xingxuan.tv.data.SelfUpdater.STORE_BASES.firstOrNull { asset.url.startsWith("$it/") }
-        val routes = if (matchedBase != null) {
-            val rel = asset.url.removePrefix("$matchedBase/")
-            listOf(asset.url) + com.xingxuan.tv.data.SelfUpdater.STORE_BASES
-                .filter { it != matchedBase }
-                .map { "$it/$rel" }
-        } else {
-            listOf(asset.url)
-        }
+        // Dual-CDN download failover with per-mirror SHA-256 verification before recording success
+        val routes = com.xingxuan.tv.data.StoreEndpoints.downloadRoutes(asset.url)
         var lastError: Exception? = null
         for (url in routes) {
             try {
+                part.delete()
                 md.reset()
                 fetch(app, asset, url, part, md)
+                set(app.id, InstallState.Verifying)
+                val digest = md.digest().joinToString("") { "%02x".format(it) }
+                if (asset.sha256.isNotEmpty() && !digest.equals(asset.sha256, ignoreCase = true)) {
+                    part.delete()
+                    throw IllegalStateException(str(R.string.install_sha256_mismatch))
+                }
+                com.xingxuan.tv.data.StoreEndpoints.recordDlSuccess(url)
                 lastError = null
                 break
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                part.delete()
+                com.xingxuan.tv.data.StoreEndpoints.recordDlFailure(url)
                 Log.w(TAG, "download via $url failed: $e")
                 lastError = e
             }
         }
-        lastError?.let { throw IllegalStateException(str(R.string.install_server_unreachable)) }
-        set(app.id, InstallState.Verifying)
-        val digest = md.digest().joinToString("") { "%02x".format(it) }
-        if (asset.sha256.isNotEmpty() && !digest.equals(asset.sha256, ignoreCase = true)) {
-            part.delete()
-            throw IllegalStateException(str(R.string.install_sha256_mismatch))
+        lastError?.let {
+            if (it.message?.contains("SHA-256", ignoreCase = true) == true) throw it
+            throw IllegalStateException(str(R.string.install_server_unreachable))
         }
         if (!part.renameTo(out)) throw IllegalStateException(str(R.string.install_save_failed))
         return out
@@ -1015,7 +1014,7 @@ class InstallManager(
     }
 
     private fun apkSourceOf(url: String): String =
-        if (com.xingxuan.tv.data.SelfUpdater.STORE_BASES.any { url.startsWith("$it/") }) "tvbee_store" else "external_net"
+        if (com.xingxuan.tv.data.StoreEndpoints.isManagedStoreUrl(url)) "tvbee_store" else "external_net"
 
     private fun classifyError(msg: String?): String {
         val m = msg.orEmpty().lowercase()

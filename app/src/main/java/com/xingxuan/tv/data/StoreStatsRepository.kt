@@ -54,10 +54,7 @@ class StoreStatsRepository(
         val urls = if (loopback != null) {
             listOf("$loopback/stats/counts.json")
         } else {
-            listOf(
-                "${SelfUpdater.STORE_API_BASE}/stats/counts.json",
-                "${SelfUpdater.STORE_WEB_BASE}/stats/counts.json",
-            )
+            StoreEndpoints.orderedApiBases().map { "$it/stats/counts.json" }
         }
         val cc = CacheControl.Builder().maxAge(30, TimeUnit.SECONDS).build()
         for (url in urls) {
@@ -67,10 +64,12 @@ class StoreStatsRepository(
                     r.body.string()
                 }
                 val parsed = parseCounts(body)
+                if (loopback == null) StoreEndpoints.recordApiSuccess(url)
                 cacheFile.writeText(body)
                 _counts.value = mergeOptimistic(parsed)
                 return@withContext
             } catch (e: Exception) {
+                if (loopback == null) StoreEndpoints.recordApiFailure(url)
                 Log.w(TAG, "fetchRemote $url: ${e.message}")
             }
         }
@@ -111,7 +110,7 @@ class StoreStatsRepository(
 
     private fun parseCounts(raw: String): Map<String, AppDownloadStats> {
         val root = JSONObject(raw)
-        val obj = root.optJSONObject("counts") ?: return emptyMap()
+        val obj = root.optJSONObject("counts") ?: throw IllegalStateException("missing counts object")
         val out = HashMap<String, AppDownloadStats>(obj.length())
         val keys = obj.keys()
         while (keys.hasNext()) {

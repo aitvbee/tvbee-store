@@ -43,40 +43,46 @@ fi
 
 ./gradlew -q :app:assembleRelease
 mkdir -p dist
-APK=dist/xingxuan-tv-v$VERSION.apk
+VERSIONED_APK="tvbee-store-v$VERSION.apk"
+APK="dist/$VERSIONED_APK"
 cp app/build/outputs/apk/release/app-release.apk "$APK"
+cp "$APK" dist/tvbee-store.apk
 # 混淆映射：U-APM 崩溃堆栈要用它还原类名和方法名（友盟后台 → U-APM → 设置 → 符号表管理，按版本上传）
 cp app/build/outputs/mapping/release/mapping.txt "dist/mapping-v$VERSION.txt"
-echo "安装包：$APK（$(du -h "$APK" | cut -f1)，SHA-256 $(shasum -a 256 "$APK" | cut -c1-16)…）"
+SHA256="$(shasum -a 256 "$APK" | cut -d' ' -f1)"
+SIZE="$(stat -f %z "$APK")"
+echo "安装包：$APK（$(du -h "$APK" | cut -f1)，SHA-256 ${SHA256:0:16}…）"
+echo "官网固定包：dist/tvbee-store.apk"
 echo "混淆映射：dist/mapping-v$VERSION.txt（发布后上传到友盟 U-APM 的符号表管理）"
 
 [[ $ARG2 == --dry-run ]] && { echo "dry-run：未发布"; exit 0; }
 if [[ -n $ARG2 ]]; then NOTES=(--notes-file "$ARG2"); else NOTES=(--generate-notes); fi
-# 上传时统一叫 xingxuan-tv.apk：README 里的下载地址 releases/latest/download/xingxuan-tv.apk 永远指向最新版
-cp "$APK" dist/xingxuan-tv.apk
-gh release create "v$VERSION" dist/xingxuan-tv.apk -R "$REPO" --title "星选 TV v$VERSION" "${NOTES[@]}"
+gh release create "v$VERSION" dist/tvbee-store.apk "$APK" -R "$REPO" --title "TVBee 商店 v$VERSION" "${NOTES[@]}"
 echo "已发布：https://github.com/$REPO/releases/tag/v$VERSION"
 
-# update/latest.json：电视检查更新时先读它（jsDelivr → ghfast 镜像），格式见 SelfUpdater.LatestJson
+# 双轨更新清单（严禁在上传 APK 到全部镜像并核验前发布清单）：
+# 1. update/latest.json    -> https://store.tvbee.net/update/$VERSIONED_APK（长期兼容 <= v1.5.0 老版本白名单）
+# 2. update/latest-v2.json -> https://dl.tvbcdn.im/store/update/$VERSIONED_APK（供 >= v1.6.0 新版双 CDN 容灾）
 mkdir -p update
 gh release view "v$VERSION" -R "$REPO" --json tagName,name,publishedAt,url,body | python3 -c '
 import json, sys
-r = json.load(sys.stdin); apk, size, sha, repo, tag = sys.argv[1:]
-json.dump({"tag": r["tagName"], "name": r["name"], "publishedAt": r["publishedAt"], "url": r["url"], "body": r["body"],
-           "assets": [{"name": apk, "size": int(size), "sha256": sha,
-                       "url": f"https://github.com/{repo}/releases/download/{tag}/{apk}"}]},
-          open("update/latest.json", "w"), ensure_ascii=False, indent=1)
-' xingxuan-tv.apk "$(stat -f %z dist/xingxuan-tv.apk)" "$(shasum -a 256 dist/xingxuan-tv.apk | cut -d' ' -f1)" "$REPO" "v$VERSION"
-python3 tools/sign_json.py update/latest.json   # 电视只认签过名的 latest.json（SignedJson.kt）
+r = json.load(sys.stdin)
+apk, size, sha = sys.argv[1], int(sys.argv[2]), sys.argv[3]
+base_meta = {"tag": r["tagName"], "name": r["name"], "publishedAt": r["publishedAt"], "url": r["url"], "body": r["body"]}
+with open("update/latest.json", "w", encoding="utf-8") as f:
+    json.dump({**base_meta, "assets": [{"name": apk, "size": size, "sha256": sha, "url": f"https://store.tvbee.net/update/{apk}"}]}, f, ensure_ascii=False, indent=1)
+with open("update/latest-v2.json", "w", encoding="utf-8") as f:
+    json.dump({**base_meta, "assets": [{"name": apk, "size": size, "sha256": sha, "url": f"https://dl.tvbcdn.im/store/update/{apk}"}]}, f, ensure_ascii=False, indent=1)
+' "$VERSIONED_APK" "$SIZE" "$SHA256"
+python3 tools/sign_json.py update/latest.json
+python3 tools/sign_json.py update/latest-v2.json
 if git rev-parse --is-inside-work-tree >/dev/null 2>&1 && git remote get-url origin 2>/dev/null | grep -q "$REPO"; then
   owner_git
-  git add update/latest.json
-  git diff --cached --quiet -- update/latest.json || git commit -q -m "update: v$VERSION" -- update/latest.json
-  # 每天的目录刷新（GitHub Actions）也会推送：先合并它的提交，冲突时以本地为准
+  git add update/latest.json update/latest-v2.json
+  git diff --cached --quiet -- update/latest.json update/latest-v2.json || git commit -q -m "update: v$VERSION" -- update/latest.json update/latest-v2.json
   git pull -q --rebase --autostash -X theirs origin main && git push -q origin HEAD:main \
-    && curl -fsS -o /dev/null "https://purge.jsdelivr.net/gh/$REPO@main/update/latest.json" \
-    && echo "已推送 update/latest.json，并刷新了 jsDelivr 缓存" \
-    || echo "推送 update/latest.json 失败：电视会退回 GitHub API 检查更新（受每小时 60 次限制）。稍后手动 git push。"
+    && echo "已推送双轨签名清单 update/latest.json 与 update/latest-v2.json（请确保同步到 /srv/tvbee-store-public/update/ 与双 CDN）" \
+    || echo "推送更新清单失败，请稍后手动 git push。"
 else
-  echo "提示：这里不是 $REPO 的 git 克隆，update/latest.json 没有推送；电视会退回 GitHub API 检查更新。"
+  echo "提示：这里不是 $REPO 的 git 克隆，未自动推送 update/latest*.json。"
 fi

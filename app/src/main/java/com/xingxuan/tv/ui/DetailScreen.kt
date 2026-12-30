@@ -364,7 +364,7 @@ private fun statusLine(app: AppEntry, state: InstallState?, asset: com.xingxuan.
     }
     else -> asset?.let {
         if (app.isGitHub) {
-            val isStoreMirror = com.xingxuan.tv.data.SelfUpdater.STORE_BASES.any { b -> it.url.startsWith("$b/") }
+            val isStoreMirror = com.xingxuan.tv.data.StoreEndpoints.isManagedStoreUrl(it.url)
             val from = if (isStoreMirror) stringResource(R.string.detail_mirror_source) else stringResource(R.string.detail_github_source)
             "$from · ${it.name.take(40)}"
         } else {

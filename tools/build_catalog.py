@@ -705,7 +705,11 @@ def merge_znds_and_collections(gh_apps, spec):
             col_map.setdefault(aid, set()).add(c["id"])
 
     apps = [enrich_github_entry(dict(a), spec, col_map, make_pinyin_index) for a in gh_apps]
-    # Rewrite mirrored GitHub APK URLs to TVBee Store public download domain (https://store.tvbee.net/apks/...)
+    # Rewrite mirrored GitHub APK URLs.
+    # Default keeps https://store.tvbee.net so legacy clients (<= v1.5.0) preserve 3-domain failover;
+    # modern clients (>= v1.6.0) transparently route managed /apks/ paths to dl.tvbcdn.im/store -> dl.tvbcdn.com/store.
+    # Set STORE_APK_DL_BASE=https://dl.tvbcdn.im/store once legacy client share drops below 5%.
+    apk_dl_base = os.environ.get("STORE_APK_DL_BASE", "https://store.tvbee.net").rstrip("/")
     mirror_manifest_path = os.path.join(os.path.dirname(__file__), "server_apks_manifest.json")
     if os.path.exists(mirror_manifest_path):
         mirrored = {
@@ -721,14 +725,14 @@ def merge_znds_and_collections(gh_apps, spec):
                 m = mirrored.get((a["id"], asset["name"]))
                 if m:
                     asset = dict(asset)
-                    asset["url"] = "https://store.tvbee.net/" + m["rel"]
+                    asset["url"] = apk_dl_base + "/" + m["rel"].lstrip("/")
                     asset["size"] = m["size"]
                     if m.get("sha256"):
                         asset["sha256"] = m["sha256"]
                     rewritten += 1
                 new_assets.append(asset)
             a["release"] = {**rel, "assets": new_assets}
-        print(f"rewrote {rewritten} GitHub APK URLs to https://store.tvbee.net/apks/")
+        print(f"rewrote {rewritten} GitHub APK URLs to {apk_dl_base}/apks/")
     existing_ids = {a["id"] for a in apps}
     existing_pkgs = {a.get("packageName") for a in apps if a.get("packageName")}
 

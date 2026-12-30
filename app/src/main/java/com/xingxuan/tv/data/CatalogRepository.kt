@@ -54,7 +54,7 @@ class CatalogRepository(
     // Declared before _catalog: loadInitial() reads bundled.
     private val bundled: Catalog by lazy {
         val raw = context.assets.open("catalog.json").use { json.decodeFromString<Catalog>(it.readBytes().decodeToString()) }
-        val base = remoteUrls().first().substringBeforeLast('/') + "/"
+        val base = StoreEndpoints.preferredDlBase() + "/"
         resolveNonBundled(raw, base)
     }
 
@@ -65,7 +65,12 @@ class CatalogRepository(
     val refreshing: StateFlow<Boolean> = _refreshing.asStateFlow()
 
     private fun loadInitial(): Catalog {
-        val cached = runCatching { remoteSourceFile.readText() in remoteUrls() }.getOrDefault(false)
+        val cached = runCatching {
+            val src = remoteSourceFile.readText()
+            src in remoteUrls() ||
+                StoreEndpoints.API_BASES.any { src == "$it/catalog.json" } ||
+                src == "${StoreEndpoints.LEGACY_BASE}/catalog.json"
+        }.getOrDefault(false)
         val bundledAt = isoMillis(bundled.generatedAt)
         return (if (cached) runCatching { json.decodeFromString<Catalog>(remoteFile.readText()) }.getOrNull() else null)
             ?.takeIf { usable(it) && isoMillis(it.generatedAt) >= bundledAt }?.let(::withCodeTags)
@@ -97,14 +102,26 @@ class CatalogRepository(
                     }
                     SignedJson.open(bytes)
                 } catch (e: Exception) {
+                    StoreEndpoints.recordApiFailure(url)
                     Log.w(TAG, "remote catalog $url: $e"); continue
                 }
-                val remote = runCatching { resolve(json.decodeFromString<Catalog>(body), url.substringBeforeLast('/') + "/") }
-                    .onFailure { Log.w(TAG, "remote catalog $url unusable: $it") }.getOrNull() ?: return@withContext
-                if (isoMillis(remote.generatedAt) < isoMillis(bundled.generatedAt)) {
-                    Log.i(TAG, "remote catalog $url (${remote.generatedAt}) older than bundled (${bundled.generatedAt}), keeping bundled")
-                    return@withContext
+                val assetBase = if (DebugProps.loopback("debug.xingxuan.catalog_url") != null) {
+                    url.substringBeforeLast('/') + "/"
+                } else {
+                    StoreEndpoints.preferredDlBase() + "/"
                 }
+                val remote = runCatching { resolve(json.decodeFromString<Catalog>(body), assetBase) }
+                    .onFailure { Log.w(TAG, "remote catalog $url unusable: $it") }.getOrNull()
+                if (remote == null) {
+                    StoreEndpoints.recordApiFailure(url)
+                    continue
+                }
+                val floorTs = maxOf(isoMillis(bundled.generatedAt), isoMillis(_catalog.value.generatedAt))
+                if (isoMillis(remote.generatedAt) < floorTs) {
+                    Log.i(TAG, "remote catalog $url (${remote.generatedAt}) older than current catalog, trying next mirror")
+                    continue
+                }
+                StoreEndpoints.recordApiSuccess(url)
                 mutex.withLock {
                     runCatching {
                         val tmp = File(remoteFile.path + ".tmp")
@@ -142,7 +159,7 @@ class CatalogRepository(
 
     private fun remoteUrls(): List<String> {
         DebugProps.loopback("debug.xingxuan.catalog_url")?.let { return listOf(it) }
-        return SelfUpdater.STORE_BASES.map { "$it/catalog.json" }
+        return StoreEndpoints.orderedApiBases().map { "$it/catalog.json" }
     }
 
     companion object {

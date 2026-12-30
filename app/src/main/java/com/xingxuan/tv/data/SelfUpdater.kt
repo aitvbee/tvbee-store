@@ -72,30 +72,47 @@ class SelfUpdater(context: Context, private val http: OkHttpClient) {
 
     private fun fetchLatestJson(): Result<Release?>? {
         val loopback = DebugProps.loopback("debug.xingxuan.self_json")
-        val urls = if (loopback != null) listOf(loopback) else STORE_BASES.map { "$it/$LATEST_PATH" }
-        val allowedPrefixes = if (loopback != null) {
-            listOf(loopback.substringBeforeLast('/') + "/")
+        val urls = if (loopback != null) {
+            listOf(loopback)
         } else {
-            STORE_BASES.map { "$it/" }
+            val bases = StoreEndpoints.orderedApiBases()
+            // Prefer latest-v2.json (dual-CDN dl.tvbcdn.im/store URLs) with seamless fallback to legacy latest.json.
+            bases.map { "$it/$LATEST_V2_PATH" } + bases.map { "$it/$LATEST_PATH" }
         }
+        val loopbackPrefix = loopback?.let { it.substringBeforeLast('/') + "/" }
         val fresh = CacheControl.Builder().maxAge(0, TimeUnit.SECONDS).build()
+        val legacyExpected = if (loopback != null) 1 else StoreEndpoints.API_BASES.size
+        var legacyMissingCount = 0
+        var hadNon404Error = false
         for (url in urls) {
             try {
                 val body = http.newCall(Request.Builder().url(url).cacheControl(fresh).build()).execute().use { r ->
-                    if (r.code == 404) return Result.success(null)
+                    if (r.code == 404) {
+                        if (!url.endsWith("/$LATEST_V2_PATH")) legacyMissingCount++
+                        continue
+                    }
                     if (!r.isSuccessful) throw IllegalStateException("HTTP ${r.code}")
                     SignedJson.open(r.body.bytes())
                 }
                 val l = json.decodeFromString(LatestJson.serializer(), body)
-                require(l.assets.all { a -> allowedPrefixes.any { a.url.startsWith(it) } }) { "asset outside trusted TVBee store hosts" }
+                val validAssets = if (loopbackPrefix != null) {
+                    l.assets.all { it.url.startsWith(loopbackPrefix) }
+                } else {
+                    l.assets.all { StoreEndpoints.isAllowedSelfUpdateAsset(it.url) }
+                }
+                require(validAssets) { "asset outside trusted TVBee store hosts" }
                 val rel = toRelease(l.tag, l.name, l.publishedAt, l.url, l.body, l.assets.map { ApkAsset(it.name, it.size, it.url, it.sha256) })
                     ?: throw IllegalStateException("no APK in latest.json")
+                if (loopback == null) StoreEndpoints.recordApiSuccess(url)
                 return Result.success(rel)
             } catch (e: Exception) {
+                hadNon404Error = true
+                if (loopback == null) StoreEndpoints.recordApiFailure(url)
                 Log.w(TAG, "$url: $e")
             }
         }
-        return null
+        // Only clear cached update when every trusted mirror confirmed 404 with zero transport/verify errors.
+        return if (!hadNon404Error && legacyMissingCount >= legacyExpected) Result.success(null) else null
     }
 
     private fun toRelease(tag: String, name: String, publishedAt: String, url: String, body: String, assets: List<ApkAsset>): Release? {
@@ -121,14 +138,14 @@ class SelfUpdater(context: Context, private val http: OkHttpClient) {
 
     companion object {
         private const val TAG = "SelfUpdate"
-        /** TV client primary API / catalog / update domain (*.tvbee.im, per TVBee/deploy/DOMAINS.md). */
-        const val STORE_API_BASE = "https://store.tvbee.im"
-        /** Public download & automatic failover domain (*.tvbee.net, per TVBee/deploy/DOMAINS.md). */
-        const val STORE_WEB_BASE = "https://store.tvbee.net"
-        /** Transition compatibility fallback (shared dl.tvbee.net/store path). */
-        const val STORE_LEGACY_BASE = "https://dl.tvbee.net/store"
-        val STORE_BASES = listOf(STORE_API_BASE, STORE_WEB_BASE, STORE_LEGACY_BASE)
+        /** TV client 3-tier API / catalog / update failover domains (tvbee.im -> tvbee.net -> tvbcdn.com). */
+        const val STORE_API_BASE = StoreEndpoints.API_PRIMARY
+        const val STORE_WEB_BASE = StoreEndpoints.API_SECONDARY
+        const val STORE_BACKUP_BASE = StoreEndpoints.API_TERTIARY
+        const val STORE_LEGACY_BASE = StoreEndpoints.LEGACY_BASE
+        val STORE_BASES = StoreEndpoints.API_BASES
         const val SELF_ID = "_self"
+        const val LATEST_V2_PATH = "update/latest-v2.json"
         const val LATEST_PATH = "update/latest.json"
         private const val SOURCE_PROD = "tvbee_store"
 
