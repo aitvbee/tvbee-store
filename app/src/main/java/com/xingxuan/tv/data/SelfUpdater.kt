@@ -70,49 +70,79 @@ class SelfUpdater(context: Context, private val http: OkHttpClient) {
         class Asset(val name: String, val size: Long, val url: String, val sha256: String = "")
     }
 
+    private sealed interface FetchOutcome {
+        data class Found(val release: Release) : FetchOutcome
+        data object NotFound : FetchOutcome
+        data class Error(val error: Exception) : FetchOutcome
+    }
+
+    private fun fetchOne(url: String, loopbackPrefix: String?, fresh: CacheControl): FetchOutcome {
+        return try {
+            val body = http.newCall(Request.Builder().url(url).cacheControl(fresh).build()).execute().use { r ->
+                if (r.code == 404) return FetchOutcome.NotFound
+                if (!r.isSuccessful) throw IllegalStateException("HTTP ${r.code}")
+                SignedJson.open(r.body.bytes())
+            }
+            val l = json.decodeFromString(LatestJson.serializer(), body)
+            val validAssets = if (loopbackPrefix != null) {
+                l.assets.all { it.url.startsWith(loopbackPrefix) }
+            } else {
+                l.assets.all { StoreEndpoints.isAllowedSelfUpdateAsset(it.url) }
+            }
+            require(validAssets) { "asset outside trusted TVBee store hosts" }
+            val rel = toRelease(l.tag, l.name, l.publishedAt, l.url, l.body, l.assets.map { ApkAsset(it.name, it.size, it.url, it.sha256) })
+                ?: throw IllegalStateException("no APK in latest.json")
+            FetchOutcome.Found(rel)
+        } catch (e: Exception) {
+            Log.w(TAG, "$url: $e")
+            FetchOutcome.Error(e)
+        }
+    }
+
     private fun fetchLatestJson(): Result<Release?>? {
         val loopback = DebugProps.loopback("debug.xingxuan.self_json")
-        val urls = if (loopback != null) {
-            listOf(loopback)
-        } else {
-            val bases = StoreEndpoints.orderedApiBases()
-            // Prefer latest-v2.json (dual-CDN dl.tvbcdn.im/store URLs) with seamless fallback to legacy latest.json.
-            bases.map { "$it/$LATEST_V2_PATH" } + bases.map { "$it/$LATEST_PATH" }
-        }
-        val loopbackPrefix = loopback?.let { it.substringBeforeLast('/') + "/" }
         val fresh = CacheControl.Builder().maxAge(0, TimeUnit.SECONDS).build()
-        val legacyExpected = if (loopback != null) 1 else StoreEndpoints.API_BASES.size
+        if (loopback != null) {
+            val loopbackPrefix = loopback.substringBeforeLast('/') + "/"
+            return when (val r = fetchOne(loopback, loopbackPrefix, fresh)) {
+                is FetchOutcome.Found -> Result.success(r.release)
+                is FetchOutcome.NotFound -> Result.success(null)
+                is FetchOutcome.Error -> null
+            }
+        }
+        val bases = StoreEndpoints.orderedApiBases()
         var legacyMissingCount = 0
         var hadNon404Error = false
-        for (url in urls) {
-            try {
-                val body = http.newCall(Request.Builder().url(url).cacheControl(fresh).build()).execute().use { r ->
-                    if (r.code == 404) {
-                        if (!url.endsWith("/$LATEST_V2_PATH")) legacyMissingCount++
-                        continue
+        // Per-base traversal: try latest-v2.json first on each host; only fall back to legacy latest.json
+        // on the SAME host when latest-v2.json returns 404. Transport/5xx/verify failures skip straight
+        // to the next healthy host instead of hitting a broken host twice or stalling on a dead tertiary.
+        for (base in bases) {
+            when (val v2 = fetchOne("$base/$LATEST_V2_PATH", null, fresh)) {
+                is FetchOutcome.Found -> {
+                    StoreEndpoints.recordApiSuccess(base)
+                    return Result.success(v2.release)
+                }
+                is FetchOutcome.NotFound -> {
+                    when (val legacy = fetchOne("$base/$LATEST_PATH", null, fresh)) {
+                        is FetchOutcome.Found -> {
+                            StoreEndpoints.recordApiSuccess(base)
+                            return Result.success(legacy.release)
+                        }
+                        is FetchOutcome.NotFound -> legacyMissingCount++
+                        is FetchOutcome.Error -> {
+                            hadNon404Error = true
+                            StoreEndpoints.recordApiFailure(base)
+                        }
                     }
-                    if (!r.isSuccessful) throw IllegalStateException("HTTP ${r.code}")
-                    SignedJson.open(r.body.bytes())
                 }
-                val l = json.decodeFromString(LatestJson.serializer(), body)
-                val validAssets = if (loopbackPrefix != null) {
-                    l.assets.all { it.url.startsWith(loopbackPrefix) }
-                } else {
-                    l.assets.all { StoreEndpoints.isAllowedSelfUpdateAsset(it.url) }
+                is FetchOutcome.Error -> {
+                    hadNon404Error = true
+                    StoreEndpoints.recordApiFailure(base)
                 }
-                require(validAssets) { "asset outside trusted TVBee store hosts" }
-                val rel = toRelease(l.tag, l.name, l.publishedAt, l.url, l.body, l.assets.map { ApkAsset(it.name, it.size, it.url, it.sha256) })
-                    ?: throw IllegalStateException("no APK in latest.json")
-                if (loopback == null) StoreEndpoints.recordApiSuccess(url)
-                return Result.success(rel)
-            } catch (e: Exception) {
-                hadNon404Error = true
-                if (loopback == null) StoreEndpoints.recordApiFailure(url)
-                Log.w(TAG, "$url: $e")
             }
         }
         // Only clear cached update when every trusted mirror confirmed 404 with zero transport/verify errors.
-        return if (!hadNon404Error && legacyMissingCount >= legacyExpected) Result.success(null) else null
+        return if (!hadNon404Error && legacyMissingCount >= bases.size) Result.success(null) else null
     }
 
     private fun toRelease(tag: String, name: String, publishedAt: String, url: String, body: String, assets: List<ApkAsset>): Release? {

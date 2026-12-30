@@ -62,7 +62,7 @@ echo "已发布：https://github.com/$REPO/releases/tag/v$VERSION"
 
 # 双轨更新清单（严禁在上传 APK 到全部镜像并核验前发布清单）：
 # 1. update/latest.json    -> https://store.tvbee.net/update/$VERSIONED_APK（长期兼容 <= v1.5.0 老版本白名单）
-# 2. update/latest-v2.json -> https://dl.tvbcdn.im/store/update/$VERSIONED_APK（供 >= v1.6.0 新版双 CDN 容灾）
+# 2. update/latest-v2.json -> https://store.tvbee.im/update/$VERSIONED_APK（供 >= v1.6.0 新版 3 级 API 签发 302 + 带签名双 CDN 容灾）
 mkdir -p update
 gh release view "v$VERSION" -R "$REPO" --json tagName,name,publishedAt,url,body | python3 -c '
 import json, sys
@@ -72,7 +72,7 @@ base_meta = {"tag": r["tagName"], "name": r["name"], "publishedAt": r["published
 with open("update/latest.json", "w", encoding="utf-8") as f:
     json.dump({**base_meta, "assets": [{"name": apk, "size": size, "sha256": sha, "url": f"https://store.tvbee.net/update/{apk}"}]}, f, ensure_ascii=False, indent=1)
 with open("update/latest-v2.json", "w", encoding="utf-8") as f:
-    json.dump({**base_meta, "assets": [{"name": apk, "size": size, "sha256": sha, "url": f"https://dl.tvbcdn.im/store/update/{apk}"}]}, f, ensure_ascii=False, indent=1)
+    json.dump({**base_meta, "assets": [{"name": apk, "size": size, "sha256": sha, "url": f"https://store.tvbee.im/update/{apk}"}]}, f, ensure_ascii=False, indent=1)
 ' "$VERSIONED_APK" "$SIZE" "$SHA256"
 python3 tools/sign_json.py update/latest.json
 python3 tools/sign_json.py update/latest-v2.json

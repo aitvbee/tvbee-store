@@ -706,9 +706,9 @@ def merge_znds_and_collections(gh_apps, spec):
 
     apps = [enrich_github_entry(dict(a), spec, col_map, make_pinyin_index) for a in gh_apps]
     # Rewrite mirrored GitHub APK URLs.
-    # Default keeps https://store.tvbee.net so legacy clients (<= v1.5.0) preserve 3-domain failover;
-    # modern clients (>= v1.6.0) transparently route managed /apks/ paths to dl.tvbcdn.im/store -> dl.tvbcdn.com/store.
-    # Set STORE_APK_DL_BASE=https://dl.tvbcdn.im/store once legacy client share drops below 5%.
+    # Keeps https://store.tvbee.net so legacy clients (<= v1.5.0) preserve 3-domain failover and
+    # modern clients (>= v1.6.0) route through 3-tier API issuers (store.tvbee.im -> .net -> .com)
+    # that serve directly or emit 302 signed URLs (?exp=&sig=) across dl.tvbcdn.im <-> dl.tvbcdn.com.
     apk_dl_base = os.environ.get("STORE_APK_DL_BASE", "https://store.tvbee.net").rstrip("/")
     mirror_manifest_path = os.path.join(os.path.dirname(__file__), "server_apks_manifest.json")
     if os.path.exists(mirror_manifest_path):

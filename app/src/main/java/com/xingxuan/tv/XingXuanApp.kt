@@ -14,6 +14,7 @@ import coil3.request.crossfade
 import com.xingxuan.tv.data.Analytics
 import com.xingxuan.tv.data.CatalogRepository
 import com.xingxuan.tv.data.SelfUpdater
+import com.xingxuan.tv.data.StoreEndpoints
 import com.xingxuan.tv.data.StoreStatsRepository
 import com.xingxuan.tv.ghcp.HomeLink
 import com.xingxuan.tv.install.InstallManager
@@ -48,8 +49,8 @@ class XingXuanApp : Application(), SingletonImageLoader.Factory {
     private val baseHttp: OkHttpClient by lazy {
         com.xingxuan.tv.data.LegacyTls.configure(
             OkHttpClient.Builder()
-                .connectTimeout(15, TimeUnit.SECONDS)
-                .readTimeout(60, TimeUnit.SECONDS)
+                .connectTimeout(10, TimeUnit.SECONDS)
+                .readTimeout(30, TimeUnit.SECONDS)
                 .addInterceptor { chain ->
                     chain.proceed(chain.request().newBuilder().header("User-Agent", "XingXuanTV/${BuildConfig.VERSION_NAME}").build())
                 },
@@ -57,11 +58,34 @@ class XingXuanApp : Application(), SingletonImageLoader.Factory {
         ).build()
     }
 
-    /** API calls: HTTP cache on, so GitHub answers repeat calls with 304s. */
-    val apiHttp: OkHttpClient by lazy { baseHttp.newBuilder().cache(Cache(File(cacheDir, "http"), 16L * 1024 * 1024)).build() }
+    /** API calls (catalog, self-update, stats, events): tight timeouts so hung domains fail over fast. */
+    val apiHttp: OkHttpClient by lazy {
+        baseHttp.newBuilder()
+            .connectTimeout(8, TimeUnit.SECONDS)
+            .readTimeout(12, TimeUnit.SECONDS)
+            .writeTimeout(12, TimeUnit.SECONDS)
+            .callTimeout(20, TimeUnit.SECONDS)
+            .cache(Cache(File(cacheDir, "http"), 16L * 1024 * 1024))
+            .build()
+    }
 
-    /** APK downloads: no cache, long reads. */
-    val downloadHttp: OkHttpClient by lazy { baseHttp.newBuilder().readTimeout(120, TimeUnit.SECONDS).build() }
+    /** Remote image loads via Coil: automatic failover across healthy dual CDNs and API mirrors. */
+    val imageHttp: OkHttpClient by lazy {
+        baseHttp.newBuilder()
+            .connectTimeout(6, TimeUnit.SECONDS)
+            .readTimeout(10, TimeUnit.SECONDS)
+            .callTimeout(35, TimeUnit.SECONDS)
+            .addInterceptor(StoreEndpoints.imageFailoverInterceptor())
+            .build()
+    }
+
+    /** APK downloads: no cache, 10s connect / 30s stalled-read timeout so dead mirrors fail over promptly. */
+    val downloadHttp: OkHttpClient by lazy {
+        baseHttp.newBuilder()
+            .connectTimeout(10, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
+            .build()
+    }
 
     val catalog: CatalogRepository by lazy { CatalogRepository(this, apiHttp) }
     val self: SelfUpdater by lazy { SelfUpdater(this, apiHttp) }
@@ -73,7 +97,7 @@ class XingXuanApp : Application(), SingletonImageLoader.Factory {
 
     override fun newImageLoader(context: PlatformContext): ImageLoader =
         ImageLoader.Builder(context)
-            .components { add(OkHttpNetworkFetcherFactory(callFactory = { baseHttp })) }
+            .components { add(OkHttpNetworkFetcherFactory(callFactory = { imageHttp })) }
             .memoryCache { MemoryCache.Builder().maxSizePercent(context, if (Perf.lite) 0.14 else 0.22).build() }
             .diskCache { DiskCache.Builder().directory(File(cacheDir, "images")).maxSizeBytes(if (Perf.lite) 32L * 1024 * 1024 else 64L * 1024 * 1024).build() }
             // Skip crossfade so fast shelf scrolling never triggers 11 frames of extra alpha compositing per tile.

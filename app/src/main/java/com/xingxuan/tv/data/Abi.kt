@@ -11,7 +11,7 @@ object Abi {
         "x86" to Regex("(?<![_0-9])x86(?![-_]64)"),
     )
 
-    val device: List<String> = Build.SUPPORTED_ABIS.toList()
+    val device: List<String> = Build.SUPPORTED_ABIS?.toList().orEmpty()
 
     fun fromFileName(name: String): List<String> {
         val low = name.lowercase()

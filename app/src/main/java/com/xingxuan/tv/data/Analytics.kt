@@ -272,7 +272,7 @@ class Analytics(private val context: Context) {
                         if (loopback == null) StoreEndpoints.recordApiSuccess(url)
                         return true
                     }
-                    if (loopback == null && (resp.code >= 500 || resp.code == 403)) {
+                    if (loopback == null && (resp.code >= 500 || resp.code == 403 || resp.code == 404 || resp.code == 408 || resp.code == 429)) {
                         StoreEndpoints.recordApiFailure(url)
                     }
                     Log.w(TAG, "postBatch $url -> HTTP ${resp.code}")

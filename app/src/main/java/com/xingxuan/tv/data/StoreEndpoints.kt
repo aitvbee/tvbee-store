@@ -1,15 +1,21 @@
 package com.xingxuan.tv.data
 
+import okhttp3.Interceptor
+import okhttp3.Response
+import java.io.IOException
+
 /**
- * TVBee Store multi-domain resilience registry (v2.1 — monotonic circuit breaker):
+ * TVBee Store multi-domain resilience registry (v2.3 — signed-CDN APK failover + dual-CDN images):
  *
- * 1. Client data / catalog / stats / update metadata (3-tier failover):
+ * 1. Client data / catalog / stats / update metadata & APK signed-link issuer (3-tier failover):
  *      store.tvbee.im -> store.tvbee.net -> store.tvbcdn.com
- * 2. Client APK & large asset downloads (2-tier CDN failover + API fallback):
- *      dl.tvbcdn.im/store -> dl.tvbcdn.com/store -> (ordered API bases)
- * 3. Legacy compatibility (<= v1.5.0):
+ * 2. Signed APK edge CDN pool (2-tier failover preserving `?exp=&sig=` issued by API 302):
+ *      dl.tvbcdn.im/store -> dl.tvbcdn.com/store
+ * 3. Unsigned static image assets (Coil):
+ *      healthy DL CDNs -> healthy API bases -> tripped DL CDNs -> tripped API bases
+ * 4. Legacy compatibility (<= v1.5.0):
  *      Recognizes legacy hosted prefixes (store.tvbee.net, store.tvbee.im, dl.tvbee.net/store)
- *      and transparently upgrades them to the dual-CDN download pool on modern clients.
+ *      and routes unsigned managed APK URLs through healthy API issuers first to avoid 403s.
  */
 object StoreEndpoints {
     const val API_PRIMARY = "https://store.tvbee.im"
@@ -79,15 +85,96 @@ object StoreEndpoints {
     fun isAllowedSelfUpdateAsset(url: String): Boolean = matchManagedBase(url) != null
 
     /**
-     * Expands any TVBee-managed APK URL into an ordered failover chain:
-     *   dl.tvbcdn.im/store/<rel> -> dl.tvbcdn.com/store/<rel> -> healthy API bases/<rel>
-     * External URLs (e.g. third-party mirrors) are returned untouched.
+     * Expands any TVBee-managed APK URL into an ordered entry chain for downloading:
+     * - Unsigned managed URLs (e.g. store.tvbee.net/update/..., dl.tvbcdn.im/store/update/...):
+     *   route through healthy 3-tier API issuers (`store.tvbee.im -> store.tvbee.net -> store.tvbcdn.com`)
+     *   which either serve directly or emit a 302 signed CDN URL (`?exp=&sig=`) handled by [signedCdnRoutes].
+     * - Pre-signed managed CDN URLs (already carrying `sig=`): try healthy dual CDNs first, then API issuers.
+     * - External URLs (e.g. third-party mirrors): returned untouched.
      */
-    fun downloadRoutes(assetUrl: String, nowMs: Long = monotonicNowMs()): List<String> {
+    fun apkEntryRoutes(assetUrl: String, nowMs: Long = monotonicNowMs()): List<String> {
+        val matched = matchManagedBase(assetUrl) ?: return listOf(assetUrl)
+        val relWithQuery = assetUrl.removePrefix("$matched/")
+        val relPath = relWithQuery.substringBefore('?')
+        val apiTargets = orderedApiBases(nowMs).map { "$it/$relPath" }
+        val preSigned = signedCdnRoutes(assetUrl, nowMs).takeIf { "sig=" in relWithQuery }.orEmpty()
+        return (preSigned + apiTargets).distinct()
+    }
+
+    /**
+     * If [redirectUrl] points to one of our dual download CDNs (`dl.tvbcdn.im/store/...` or `dl.tvbcdn.com/store/...`),
+     * returns the ordered dual-CDN failover list while preserving the exact relative path and query string
+     * (such as `?v=...&exp=...&sig=...` which is valid across both edge CDN domains).
+     * Returns null when [redirectUrl] is not on [DL_BASES].
+     */
+    fun signedCdnRoutes(redirectUrl: String, nowMs: Long = monotonicNowMs()): List<String>? {
+        val matched = DL_BASES.firstOrNull { redirectUrl.startsWith("$it/") } ?: return null
+        val relWithQuery = redirectUrl.removePrefix("$matched/")
+        return orderedDlBases(nowMs).map { "$it/$relWithQuery" }.distinct()
+    }
+
+    /**
+     * Expands unsigned TVBee-managed static asset URLs (e.g. remote tiles/heroes) into an ordered failover chain:
+     *   healthy DL CDNs -> healthy API bases -> tripped DL CDNs -> tripped API bases
+     * External URLs are returned untouched.
+     */
+    fun imageRoutes(assetUrl: String, nowMs: Long = monotonicNowMs()): List<String> {
         val matched = matchManagedBase(assetUrl) ?: return listOf(assetUrl)
         val rel = assetUrl.removePrefix("$matched/")
-        val targets = (orderedDlBases(nowMs) + orderedApiBases(nowMs)).map { "$it/$rel" }
+        val (healthyDl, trippedDl, healthyApi, trippedApi) = synchronized(lock) {
+            val (tDl, hDl) = DL_BASES.partition { isOpenLocked(it, dlCircuit, nowMs) }
+            val (tApi, hApi) = API_BASES.partition { isOpenLocked(it, apiCircuit, nowMs) }
+            Quad(hDl, tDl, hApi, tApi)
+        }
+        val targets = (healthyDl + healthyApi + trippedDl + trippedApi).map { "$it/$rel" }
         return if (assetUrl in targets) targets.distinct() else (targets + assetUrl).distinct()
+    }
+
+    /**
+     * OkHttp application interceptor for Coil remote image loading:
+     * automatically routes TVBee-managed image URLs across healthy dual CDNs and API fallbacks,
+     * retrying on 5xx / 403 / 404 / 408 / 429 / network errors and updating [dlCircuit]
+     * (404 switches mirrors without tripping the global CDN breaker).
+     */
+    fun imageFailoverInterceptor(): Interceptor = Interceptor { chain ->
+        val original = chain.request()
+        val origUrl = original.url.toString()
+        if (!isManagedStoreUrl(origUrl)) {
+            return@Interceptor chain.proceed(original)
+        }
+        val routes = imageRoutes(origUrl)
+        var lastResponse: Response? = null
+        var lastError: IOException? = null
+        for (targetUrl in routes) {
+            if (chain.call().isCanceled()) {
+                lastResponse?.close()
+                throw IOException("Canceled")
+            }
+            val req = if (targetUrl == origUrl) original else original.newBuilder().url(targetUrl).build()
+            try {
+                val resp = chain.proceed(req)
+                val emptyOk = resp.isSuccessful && resp.body.contentLength() == 0L
+                if ((resp.isSuccessful && !emptyOk) || resp.code == 304) {
+                    lastResponse?.close()
+                    recordDlSuccess(targetUrl)
+                    return@Interceptor resp
+                }
+                val code = resp.code
+                if (emptyOk || code >= 500 || code == 403 || code == 408 || code == 429) {
+                    recordDlFailure(targetUrl)
+                }
+                lastResponse?.close()
+                lastResponse = resp
+            } catch (e: IOException) {
+                if (chain.call().isCanceled()) {
+                    lastResponse?.close()
+                    throw e
+                }
+                recordDlFailure(targetUrl)
+                lastError = e
+            }
+        }
+        lastResponse ?: throw (lastError ?: IOException("All managed image mirrors failed for $origUrl"))
     }
 
     fun resetBreakers() {
@@ -96,6 +183,13 @@ object StoreEndpoints {
             dlCircuit.clear()
         }
     }
+
+    private data class Quad(
+        val healthyDl: List<String>,
+        val trippedDl: List<String>,
+        val healthyApi: List<String>,
+        val trippedApi: List<String>,
+    )
 
     private fun matchManagedBase(url: String): String? =
         ALL_MANAGED_BASES.firstOrNull { url.startsWith("$it/") }

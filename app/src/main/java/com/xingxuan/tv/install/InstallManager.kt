@@ -43,8 +43,10 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
 import java.io.File
 import java.security.MessageDigest
 
@@ -465,29 +467,66 @@ class InstallManager(
         val part = File(out.path + ".part")
         val md = MessageDigest.getInstance("SHA-256")
         set(app.id, InstallState.Downloading(0f, 0L, asset.size, 0L, indeterminate = asset.size <= 0L))
-        // Dual-CDN download failover with per-mirror SHA-256 verification before recording success
-        val routes = com.xingxuan.tv.data.StoreEndpoints.downloadRoutes(asset.url)
+        val noRedirectClient = http.newBuilder()
+            .followRedirects(false)
+            .followSslRedirects(false)
+            .build()
+        val followClient = http.newBuilder()
+            .followRedirects(true)
+            .followSslRedirects(true)
+            .build()
+        // APK entry routes: healthy 3-tier API issuers (which serve directly or 302-issue signed dual-CDN URLs)
+        val entryRoutes = com.xingxuan.tv.data.StoreEndpoints.apkEntryRoutes(asset.url)
         var lastError: Exception? = null
-        for (url in routes) {
+        outer@ for (entryUrl in entryRoutes) {
             try {
-                part.delete()
-                md.reset()
-                fetch(app, asset, url, part, md)
-                set(app.id, InstallState.Verifying)
-                val digest = md.digest().joinToString("") { "%02x".format(it) }
-                if (asset.sha256.isNotEmpty() && !digest.equals(asset.sha256, ignoreCase = true)) {
-                    part.delete()
-                    throw IllegalStateException(str(R.string.install_sha256_mismatch))
+                when (val step = requestEntry(noRedirectClient, app, asset, entryUrl, part, md)) {
+                    is EntryStep.Downloaded -> {
+                        verifySha256(asset, part, md)
+                        com.xingxuan.tv.data.StoreEndpoints.recordDlSuccess(entryUrl)
+                        lastError = null
+                        break@outer
+                    }
+                    is EntryStep.Redirect -> {
+                        // Entry issuer succeeded in issuing a redirect; try signed dual-CDN pool preserving ?exp=&sig=.
+                        com.xingxuan.tv.data.StoreEndpoints.recordApiSuccess(entryUrl)
+                        val cdnRoutes = com.xingxuan.tv.data.StoreEndpoints.signedCdnRoutes(step.location)
+                        if (cdnRoutes != null) {
+                            for (cdnUrl in cdnRoutes) {
+                                try {
+                                    part.delete()
+                                    md.reset()
+                                    fetch(followClient, app, asset, cdnUrl, part, md)
+                                    verifySha256(asset, part, md)
+                                    com.xingxuan.tv.data.StoreEndpoints.recordDlSuccess(cdnUrl)
+                                    lastError = null
+                                    break@outer
+                                } catch (e: CancellationException) {
+                                    throw e
+                                } catch (e: Exception) {
+                                    part.delete()
+                                    com.xingxuan.tv.data.StoreEndpoints.recordDlFailure(cdnUrl)
+                                    Log.w(TAG, "signed CDN download via $cdnUrl failed: $e")
+                                    lastError = e
+                                }
+                            }
+                        } else {
+                            part.delete()
+                            md.reset()
+                            fetch(followClient, app, asset, step.location, part, md)
+                            verifySha256(asset, part, md)
+                            com.xingxuan.tv.data.StoreEndpoints.recordDlSuccess(entryUrl)
+                            lastError = null
+                            break@outer
+                        }
+                    }
                 }
-                com.xingxuan.tv.data.StoreEndpoints.recordDlSuccess(url)
-                lastError = null
-                break
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 part.delete()
-                com.xingxuan.tv.data.StoreEndpoints.recordDlFailure(url)
-                Log.w(TAG, "download via $url failed: $e")
+                com.xingxuan.tv.data.StoreEndpoints.recordDlFailure(entryUrl)
+                Log.w(TAG, "download via $entryUrl failed: $e")
                 lastError = e
             }
         }
@@ -499,61 +538,104 @@ class InstallManager(
         return out
     }
 
-    private suspend fun fetch(app: AppEntry, asset: ApkAsset, url: String, part: File, md: MessageDigest) {
-        val client = http.newBuilder()
-            .connectTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
-            .followRedirects(true)
-            .followSslRedirects(true)
+    private sealed interface EntryStep {
+        data object Downloaded : EntryStep
+        data class Redirect(val location: String) : EntryStep
+    }
+
+    private fun verifySha256(asset: ApkAsset, part: File, md: MessageDigest) {
+        val digest = md.digest().joinToString("") { "%02x".format(it) }
+        if (asset.sha256.isNotEmpty() && !digest.equals(asset.sha256, ignoreCase = true)) {
+            part.delete()
+            throw IllegalStateException(str(R.string.install_sha256_mismatch))
+        }
+    }
+
+    private fun buildDownloadRequest(url: String): Request =
+        Request.Builder().url(url)
+            .header("User-Agent", "Mozilla/5.0 (Linux; Android 11; Android TV) AppleWebKit/537.36 Chrome/126.0.0.0")
             .build()
-        val call = client.newCall(
-            Request.Builder().url(url)
-                .header("User-Agent", "Mozilla/5.0 (Linux; Android 11; Android TV) AppleWebKit/537.36 Chrome/126.0.0.0")
-                .build()
-        )
+
+    private suspend fun requestEntry(
+        client: OkHttpClient,
+        app: AppEntry,
+        asset: ApkAsset,
+        entryUrl: String,
+        part: File,
+        md: MessageDigest,
+    ): EntryStep {
+        part.delete()
+        md.reset()
+        val call = client.newCall(buildDownloadRequest(entryUrl))
+        val job = currentCoroutineContext()[Job]
+        val handle = job?.invokeOnCompletion { if (it != null) call.cancel() }
+        try {
+            call.execute().use { r ->
+                if (r.code in setOf(301, 302, 303, 307, 308)) {
+                    val rawLoc = r.header("Location")?.trim().orEmpty()
+                    if (rawLoc.isEmpty()) throw IllegalStateException("HTTP ${r.code} missing Location")
+                    val resolved = entryUrl.toHttpUrlOrNull()?.resolve(rawLoc)?.toString()
+                        ?: r.request.url.resolve(rawLoc)?.toString()
+                        ?: rawLoc
+                    return EntryStep.Redirect(resolved)
+                }
+                streamResponse(r, app, asset, part, md)
+                return EntryStep.Downloaded
+            }
+        } finally {
+            handle?.dispose()
+        }
+    }
+
+    private suspend fun fetch(client: OkHttpClient, app: AppEntry, asset: ApkAsset, url: String, part: File, md: MessageDigest) {
+        val call = client.newCall(buildDownloadRequest(url))
         // Cancelling the install job must also abort the socket read.
         val job = currentCoroutineContext()[Job]
         val handle = job?.invokeOnCompletion { if (it != null) call.cancel() }
-        try { fetchInto(call, app, asset, part, md) } finally { handle?.dispose() }
+        try {
+            call.execute().use { r -> streamResponse(r, app, asset, part, md) }
+        } finally {
+            handle?.dispose()
+        }
     }
 
-    private suspend fun fetchInto(call: okhttp3.Call, app: AppEntry, asset: ApkAsset, part: File, md: MessageDigest) {
-        call.execute().use { r ->
-            if (!r.isSuccessful) throw IllegalStateException("HTTP ${r.code}")
-            val total = r.body.contentLength().takeIf { it > 0 } ?: asset.size
-            val knownTotal = total > 0L
-            set(app.id, InstallState.Downloading(0f, 0L, if (knownTotal) total else 0L, 0L, indeterminate = !knownTotal))
-            r.body.byteStream().use { input ->
-                part.outputStream().use { output ->
-                    val buf = ByteArray(64 * 1024)
-                    var done = 0L
-                    var lastEmit = System.nanoTime()
-                    var lastBytes = 0L
-                    var emaSpeed = 0.0
-                    while (true) {
-                        currentCoroutineContext().ensureActive()
-                        val n = input.read(buf)
-                        if (n < 0) break
-                        output.write(buf, 0, n)
-                        md.update(buf, 0, n)
-                        done += n
-                        val now = System.nanoTime()
-                        val dtNs = now - lastEmit
-                        // ~6 updates a second paired with smooth Compose interpolation keeps motion silky with low CPU overhead.
-                        if (dtNs >= 160_000_000L) {
-                            val instSpeed = (done - lastBytes) * 1_000_000_000.0 / dtNs
-                            emaSpeed = if (emaSpeed <= 0.0) instSpeed else emaSpeed * 0.65 + instSpeed * 0.35
-                            lastEmit = now
-                            lastBytes = done
-                            val frac = if (knownTotal) (done.toFloat() / total).coerceIn(0f, 1f) else 0f
-                            val reportedTotal = if (knownTotal) maxOf(total, done) else 0L
-                            set(app.id, InstallState.Downloading(frac, done, reportedTotal, emaSpeed.toLong(), indeterminate = !knownTotal))
-                        }
+    private suspend fun streamResponse(r: Response, app: AppEntry, asset: ApkAsset, part: File, md: MessageDigest) {
+        if (!r.isSuccessful) throw IllegalStateException("HTTP ${r.code}")
+        val total = r.body.contentLength().takeIf { it > 0 } ?: asset.size
+        val knownTotal = total > 0L
+        set(app.id, InstallState.Downloading(0f, 0L, if (knownTotal) total else 0L, 0L, indeterminate = !knownTotal))
+        r.body.byteStream().use { input ->
+            part.outputStream().use { output ->
+                val buf = ByteArray(64 * 1024)
+                var done = 0L
+                var lastEmit = System.nanoTime()
+                var lastBytes = 0L
+                var emaSpeed = 0.0
+                while (true) {
+                    currentCoroutineContext().ensureActive()
+                    val n = input.read(buf)
+                    if (n < 0) break
+                    output.write(buf, 0, n)
+                    md.update(buf, 0, n)
+                    done += n
+                    val now = System.nanoTime()
+                    val dtNs = now - lastEmit
+                    // ~6 updates a second paired with smooth Compose interpolation keeps motion silky with low CPU overhead.
+                    if (dtNs >= 160_000_000L) {
+                        val instSpeed = (done - lastBytes) * 1_000_000_000.0 / dtNs
+                        emaSpeed = if (emaSpeed <= 0.0) instSpeed else emaSpeed * 0.65 + instSpeed * 0.35
+                        lastEmit = now
+                        lastBytes = done
+                        val frac = if (knownTotal) (done.toFloat() / total).coerceIn(0f, 1f) else 0f
+                        val reportedTotal = if (knownTotal) maxOf(total, done) else 0L
+                        set(app.id, InstallState.Downloading(frac, done, reportedTotal, emaSpeed.toLong(), indeterminate = !knownTotal))
                     }
-                    if (done == 0L || (knownTotal && done != total)) throw IllegalStateException(str(R.string.install_download_incomplete))
-                    set(app.id, InstallState.Downloading(1f, done, done, emaSpeed.toLong(), indeterminate = false))
                 }
+                if (done == 0L || (knownTotal && done != total)) throw IllegalStateException(str(R.string.install_download_incomplete))
+                set(app.id, InstallState.Downloading(1f, done, done, emaSpeed.toLong(), indeterminate = false))
             }
         }
+        set(app.id, InstallState.Verifying)
     }
 
     private fun learnFromApk(app: AppEntry, apk: File) {
