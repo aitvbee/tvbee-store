@@ -63,7 +63,7 @@ sealed interface InstallState {
 
 /** One-off things the UI must do on our behalf (they need an Activity). */
 sealed interface InstallEvent {
-    data class NeedsUnknownSourcesPermission(val intent: Intent) : InstallEvent
+    data class NeedsUnknownSourcesPermission(val intent: Intent, val app: AppEntry) : InstallEvent
     data class NeedsStoragePermission(val appId: String) : InstallEvent
     data class Message(val text: String) : InstallEvent
 }
@@ -339,10 +339,15 @@ class InstallManager(
         }
     }
 
-    fun install(app: AppEntry) {
+    fun install(app: AppEntry, bypassUnknownSources: Boolean = false) {
         if (jobs[app.id]?.isActive == true) return
         val slot = analytics.slotOf(app.id)
-        if (needsUnknownSourcesPermission()) {
+        if (bypassUnknownSources && !unknownSourcesIsDirect) {
+            prefs.edit { putBoolean(KEY_UNKNOWN_SOURCES_BYPASS, true) }
+        }
+        val missingPerm = needsUnknownSourcesPermission()
+        val shouldPromptPerm = missingPerm && (unknownSourcesIsDirect || (!bypassUnknownSources && !prefs.getBoolean(KEY_UNKNOWN_SOURCES_BYPASS, false)))
+        if (shouldPromptPerm) {
             analytics.event(
                 "install_fail",
                 mapOf(
@@ -353,7 +358,7 @@ class InstallManager(
                     "reason" to "needs_unknown_sources_permission",
                 ),
             )
-            _events.tryEmit(InstallEvent.NeedsUnknownSourcesPermission(unknownSourcesIntent()))
+            _events.tryEmit(InstallEvent.NeedsUnknownSourcesPermission(unknownSourcesIntent(), app))
             return
         }
         val asset = Abi.pick(app.release.assets)
@@ -406,16 +411,19 @@ class InstallManager(
                 pendingApks[app.id] = apk
                 if (app.packageName == context.packageName) {
                     installSelf(app, apk)
-                } else if (preferLegacyFileUriInstaller()) {
-                    // Legacy TV ROMs (e.g. TCL Android 9 / tcl_m7642) reject both PackageInstaller sessions
-                    // and FileProvider content:// URIs with "解析软件包时出现问题"; deliver via public
-                    // Downloads + file:// directly so one-click install succeeds cleanly.
+                } else if (preferLegacyFileUriInstaller() || needsUnknownSourcesPermission()) {
+                    // Two cases that skip PackageInstaller sessions and open the system installer directly:
+                    // 1. Legacy TV ROMs (Android 6–7 or TCL Android 8–9) requiring public Downloads + file://.
+                    // 2. OEM TVs without a per-app unknown-sources screen (e.g. Xiaomi / Dangbei, Issue #5)
+                    //    where canRequestPackageInstalls() stays false even after enabling the TV-wide switch;
+                    //    matches GenTV ApkInstaller.install() (skip session, open verified system installer).
+                    val legacy = preferLegacyFileUriInstaller()
                     launchSystemInstaller(
                         app = app,
                         apk = apk,
                         isSelfUpdate = false,
-                        preferFileUri = true,
-                        allowStoragePrompt = true,
+                        preferFileUri = legacy,
+                        allowStoragePrompt = legacy,
                     )
                 } else {
                     set(app.id, InstallState.Installing)
@@ -1037,6 +1045,7 @@ class InstallManager(
         private const val PUBLIC_APK_MAX_AGE_MS = 60L * 60 * 1000
         private const val SESSION_HANDOFF_TIMEOUT_MS = 15_000L
         private const val CONFIRM_RETURN_GRACE_MS = 600L
+        private const val KEY_UNKNOWN_SOURCES_BYPASS = "unknown_sources_bypass_global"
         const val PREFS = "install"
         const val EXTRA_APP_ID = "app_id"
         const val ACTION_INSTALL_RESULT = "com.xingxuan.tv.INSTALL_RESULT"

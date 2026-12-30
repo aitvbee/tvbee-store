@@ -205,7 +205,7 @@ fun Root(app: XingXuanApp, initialSplash: Boolean = false) {
     var menuFor by remember { mutableStateOf<AppEntry?>(null) }
     var qr by remember { mutableStateOf<Pair<String, String>?>(null) }
     var toast by remember { mutableStateOf<String?>(null) }
-    var permissionIntent by remember { mutableStateOf<Intent?>(null) }
+    var permissionPrompt by remember { mutableStateOf<InstallEvent.NeedsUnknownSourcesPermission?>(null) }
     var storagePermissionAppId by remember { mutableStateOf<String?>(null) }
     val storagePermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         val appId = storagePermissionAppId
@@ -284,7 +284,7 @@ fun Root(app: XingXuanApp, initialSplash: Boolean = false) {
         app.installs.events.collect { e ->
             when (e) {
                 is InstallEvent.Message -> toast = e.text
-                is InstallEvent.NeedsUnknownSourcesPermission -> permissionIntent = e.intent
+                is InstallEvent.NeedsUnknownSourcesPermission -> permissionPrompt = e
                 is InstallEvent.NeedsStoragePermission -> {
                     storagePermissionAppId = e.appId
                     runCatching { storagePermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE) }
@@ -442,7 +442,7 @@ fun Root(app: XingXuanApp, initialSplash: Boolean = false) {
         app.self.entry.collect { e ->
             if (e != null && app.self.announceOnce(e)) {
                 delay(1200)
-                if (menuFor == null && qr == null && permissionIntent == null) {
+                if (menuFor == null && qr == null && permissionPrompt == null) {
                     updateOpen = true
                     app.analytics.event("self_update_prompt", mapOf("version" to e.release.tag))
                 }
@@ -458,7 +458,7 @@ fun Root(app: XingXuanApp, initialSplash: Boolean = false) {
         }
     }
 
-    BackHandler(enabled = !splashVisible && menuFor == null && qr == null && permissionIntent == null) {
+    BackHandler(enabled = !splashVisible && menuFor == null && qr == null && permissionPrompt == null) {
         when {
             stack.isNotEmpty() -> stack.removeAt(stack.lastIndex)
             !tabBarFocused -> scope.launch {
@@ -636,16 +636,23 @@ fun Root(app: XingXuanApp, initialSplash: Boolean = false) {
         menuFor?.let { a -> AppMenu(a, states[a.id], onDismiss = { menuFor = null }) }
         qr?.let { (title, url) -> QrDialog(title, url) { qr = null } }
         if (updateOpen) selfUpdate?.let { s -> UpdateDialog(s, states[s.id]) { updateOpen = false } }
-        permissionIntent?.let {
+        permissionPrompt?.let { prompt ->
+            val direct = app.installs.unknownSourcesIsDirect
             PermissionDialog(
-                direct = app.installs.unknownSourcesIsDirect,
+                direct = direct,
                 onGo = {
-                    permissionIntent = null
+                    permissionPrompt = null
                     if (!app.installs.openUnknownSources(context)) {
-                        toast = "请在系统设置中允许「TVBee市场」安装未知来源应用"
+                        toast = "请在系统设置中允许安装未知来源应用"
                     }
                 },
-                onDismiss = { permissionIntent = null },
+                onContinue = if (!direct) {
+                    {
+                        permissionPrompt = null
+                        app.installs.install(prompt.app, bypassUnknownSources = true)
+                    }
+                } else null,
+                onDismiss = { permissionPrompt = null },
             )
         }
     }
@@ -997,20 +1004,26 @@ private fun QrDialog(title: String, url: String, onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun PermissionDialog(direct: Boolean, onGo: () -> Unit, onDismiss: () -> Unit) {
+private fun PermissionDialog(direct: Boolean, onGo: () -> Unit, onContinue: (() -> Unit)? = null, onDismiss: () -> Unit) {
     val go = remember { FocusRequester() }
     DialogPanel(onDismiss) {
-        Column(Modifier.width(720.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.width(780.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Txt("允许安装应用", ts(38, 600))
             Txt(
                 if (direct) "安装应用前，需要允许「TVBee市场」安装未知来源的应用。打开开关后按返回键回来即可。"
-                else "安装应用前，需要允许「TVBee市场」安装未知来源的应用。在接下来的「安全和限制」里选择「未知来源」，打开「TVBee市场」的开关，再按返回键回来。",
+                else "安装应用前，请确保在系统设置「账号与安全 / 安全和限制」中开启「允许安装未知来源的应用」。如果已经开启，可直接选择「继续安装」。",
                 ts(26, 400, Palette.secondary, lineHeight = androidx.compose.ui.unit.TextUnit(40f, androidx.compose.ui.unit.TextUnitType.Sp)),
                 Modifier.padding(top = 18.dp, bottom = 40.dp),
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                PillButton("去设置", Modifier.focusRequester(go), minWidth = 240.dp, height = 72.dp, onClick = onGo)
-                PillButton("以后再说", minWidth = 240.dp, height = 72.dp, onClick = onDismiss)
+            Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                if (onContinue != null) {
+                    PillButton("继续安装", Modifier.focusRequester(go), minWidth = 220.dp, height = 72.dp, onClick = onContinue)
+                    PillButton("去设置", minWidth = 200.dp, height = 72.dp, onClick = onGo)
+                    PillButton("取消", minWidth = 160.dp, height = 72.dp, onClick = onDismiss)
+                } else {
+                    PillButton("去设置", Modifier.focusRequester(go), minWidth = 240.dp, height = 72.dp, onClick = onGo)
+                    PillButton("以后再说", minWidth = 240.dp, height = 72.dp, onClick = onDismiss)
+                }
             }
         }
     }
