@@ -1,15 +1,15 @@
-{"sig":"MEYCIQCrjQPggftHke7KFbGJu+QMTd0PgtOwRnU4klw49G3ScAIhAIK5JG1leyX5GHfW4akBNih4i+kTS6ZEieipBL41YYJn",
- "tag": "v1.6.1",
- "name": "TVBee 商店 v1.6.1",
- "publishedAt": "2026-12-30T01:31:48Z",
- "url": "https://github.com/aitvbee/tvbee-store/releases/tag/v1.6.1",
- "body": "## TVBee 商店 v1.6.1\n\n- 修复小米电视等无按应用「未知来源」授权页的机型卡在「允许安装应用」弹窗无法下载安装的问题（#5），提供「继续安装」放行并直走系统安装器\n\n**SHA-256**: `5c3fd5a76395d013f8493584433c29854a4bce7cc930b9f32965e082381379a6`\n",
+{"sig":"MEUCIEW4fSaR8GjkrpRMY/gwsEFIc9RESDGeRYeO562uBgtIAiEAlAB6O67z4WdhS4NaX0x1qr9nbJAnPxuHTgaK7f9sZcU=",
+ "tag": "v1.6.2",
+ "name": "TVBee 商店 v1.6.2",
+ "publishedAt": "2026-12-30T03:32:50Z",
+ "url": "https://github.com/aitvbee/tvbee-store/releases/tag/v1.6.2",
+ "body": "## TVBee 商店 v1.6.2\n\n- 支持中文 / 英文界面国际化（默认跟随系统语言，支持在「已安装与更新」底部设置区随时切换简体中文 / English）\n- 二级筛选 Tab（社区星选 / 影音 / 游戏 / 工具 / 家庭）增加焦点记忆：从下方列表按上键或从顶栏按下键优先回到已选中的二级分类\n- 新增退出应用确认弹窗（下载中会额外提醒）\n- 修复列表快速切换或滚动复用时部分应用图标偶发停留在渐变占位图的问题\n\n**SHA-256**: `05535e35856fbb25558a99168e5acaca5339740779faf371f86e264a7ab43c43`\n",
  "assets": [
   {
-   "name": "tvbee-store-v1.6.1.apk",
-   "size": 6527853,
-   "sha256": "5c3fd5a76395d013f8493584433c29854a4bce7cc930b9f32965e082381379a6",
-   "url": "https://store.tvbee.net/update/tvbee-store-v1.6.1.apk"
+   "name": "tvbee-store-v1.6.2.apk",
+   "size": 6684059,
+   "sha256": "05535e35856fbb25558a99168e5acaca5339740779faf371f86e264a7ab43c43",
+   "url": "https://store.tvbee.net/update/tvbee-store-v1.6.2.apk"
   }
  ]
 }
