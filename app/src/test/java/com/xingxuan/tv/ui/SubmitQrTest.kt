@@ -21,7 +21,7 @@ class SubmitQrTest {
 
     @Test
     fun scansAsTheExactSubmissionUrlAtTvScales() {
-        assertEquals("https://tvbee.net/store.html", SUBMIT_APP_URL)
+        assertEquals("https://tvbee.net/submit.html", SUBMIT_APP_URL)
         val matrix = encodeQrMatrix(SUBMIT_APP_URL)
         for (scale in listOf(4, 6, 9, 18)) {
             val side = matrix.width * scale

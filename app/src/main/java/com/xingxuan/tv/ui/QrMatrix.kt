@@ -6,7 +6,7 @@ import com.google.zxing.common.BitMatrix
 import com.google.zxing.qrcode.QRCodeWriter
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 
-internal const val SUBMIT_APP_URL = "https://tvbee.net/store.html"
+internal const val SUBMIT_APP_URL = "https://tvbee.net/submit.html"
 
 /** Natural module grid, including a four-module quiet zone. ZXing selects the smallest fitting version. */
 internal fun encodeQrMatrix(text: String): BitMatrix = QRCodeWriter().encode(

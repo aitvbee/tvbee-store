@@ -1,15 +1,15 @@
-{"sig":"MEQCIAGn0pfqR6oIT1CvtE7GMFkPTNRJHuUxztIHZrhbGRiGAiBSHxEcLeRlhVoVZbqa5uUgUd4hI9d0q1e+jBF3OwOJdw==",
- "tag": "v1.7.0",
- "name": "TVBee 商店 v1.7.0",
- "publishedAt": "2026-12-31T09:13:07Z",
- "url": "https://github.com/aitvbee/tvbee-store/releases/tag/v1.7.0",
- "body": "## TVBee 商店 v1.7.0\n\n- 国际化扩展至 **10 种语言**：简体中文、繁體中文、English、日本語、한국어、Français、Español、Deutsch、Português、Русский（支持跟随系统与设置页随时切换）\n- 新增「**扫码提交应用**」功能：顶栏右上角新增入口，支持离线高清二维码扫码提交应用（`https://tvbee.net/store.html`）\n- 新增**全屏多形状飞行焦点框**（5dp 纯中空琥珀金描边 + 外侧柔影，自动适配圆角矩形 / 胶囊 / 正圆并同步滚动与边缘回弹，排行榜数字浮于框前）\n- 新增**全局焦点边缘回弹动效**与**页面 / Tab / 弹窗平滑过渡动画**\n- 深度优化 Android TV 60fps 渲染流畅度，修复快速连按失焦、横向标签栏首尾越界、顶栏聚焦溢出及详情页下键焦点流向问题\n\n**SHA-256**: `4bee8a2b2dad0172b2be8aedb0ec41862052c57989a4d1999e65c51c73d3adf4`\n",
+{"sig":"MEUCIBl3WIyT2L4A366HUDg/mrX5aIk/X0CZzQw5JzzRLKIPAiEAvqLluCyQVT0T478/EV/PV53wC8u/yvDbsHRCkdXNjuI=",
+ "tag": "v1.7.1",
+ "name": "TVBee 商店 v1.7.1",
+ "publishedAt": "2026-12-31T09:54:58Z",
+ "url": "https://github.com/aitvbee/tvbee-store/releases/tag/v1.7.1",
+ "body": "## TVBee 商店 v1.7.1\n\n- 将「扫码提交应用」二维码及短链地址更新为独立提交页 `https://tvbee.net/submit.html`，避免微信扫码时触发文件下载提示\n\n**SHA-256**: `4d78ba60405416b39c5e7be50057a116b3805872a81b1e7a78a84a02bd3f5d2f`\n",
  "assets": [
   {
-   "name": "tvbee-store-v1.7.0.apk",
-   "size": 6877805,
-   "sha256": "4bee8a2b2dad0172b2be8aedb0ec41862052c57989a4d1999e65c51c73d3adf4",
-   "url": "https://store.tvbee.net/update/tvbee-store-v1.7.0.apk"
+   "name": "tvbee-store-v1.7.1.apk",
+   "size": 6877799,
+   "sha256": "4d78ba60405416b39c5e7be50057a116b3805872a81b1e7a78a84a02bd3f5d2f",
+   "url": "https://store.tvbee.net/update/tvbee-store-v1.7.1.apk"
   }
  ]
 }
