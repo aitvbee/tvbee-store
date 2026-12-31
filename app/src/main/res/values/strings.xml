@@ -89,6 +89,14 @@
     <string name="action_enable">开启</string>
     <string name="action_disable">关闭</string>
 
+    <string name="time_today">今天</string>
+    <string name="time_yesterday">昨天</string>
+    <string name="time_days_ago">%1$d 天前</string>
+    <string name="time_month_ago">1 个月前</string>
+    <string name="time_months_ago">%1$d 个月前</string>
+    <string name="time_year_ago">1 年前</string>
+    <string name="time_years_ago">%1$d 年前</string>
+
     <string name="phase_connecting">连接中</string>
     <string name="phase_downloading">下载中</string>
     <string name="phase_verifying">安全校验中</string>
@@ -257,10 +265,18 @@
     <string name="installed_summary_updates">%1$d 款已安装 · %2$d 款可更新</string>
     <string name="installed_can_update">可更新到 %1$s</string>
     <string name="settings_language_title">界面语言</string>
-    <string name="settings_language_desc">默认跟随电视系统语言，也可在此手动切换中文或英文界面。</string>
+    <string name="settings_language_desc">默认跟随电视系统语言，也可在此手动切换界面语言。</string>
     <string name="lang_system">跟随系统</string>
     <string name="lang_zh">简体中文</string>
+    <string name="lang_zh_tw">繁體中文</string>
     <string name="lang_en">English</string>
+    <string name="lang_ja">日本語</string>
+    <string name="lang_ko">한국어</string>
+    <string name="lang_fr">Français</string>
+    <string name="lang_es">Español</string>
+    <string name="lang_de">Deutsch</string>
+    <string name="lang_pt">Português</string>
+    <string name="lang_ru">Русский</string>
     <string name="settings_analytics_title">匿名统计</string>
     <string name="settings_analytics_desc">匿名统计页面浏览、应用下载次数、安装健康度及崩溃日志，用于展示全站下载热度与改进精选内容；全程仅使用随机匿名标识，不含任何个人信息，关闭后将立即停止一切统计上报。</string>
     <string name="toast_analytics_on">已开启匿名统计</string>
@@ -290,6 +306,18 @@
     <string name="toast_allow_unknown_in_settings">请在系统设置中允许安装未知来源应用</string>
     <string name="qr_scan_github">用手机扫码查看源码仓库</string>
     <string name="qr_scan_source">用手机扫码查看应用来源页</string>
+
+    <!-- Submit an app -->
+    <string name="submit_app">提交应用</string>
+    <string name="submit_badge">社区共建</string>
+    <string name="submit_title">扫码提交应用</string>
+    <string name="submit_subtitle">没找到想装的 TV 应用？手机扫码即可推荐或提交上架</string>
+    <string name="submit_step_scan">微信或相机扫码打开页面</string>
+    <string name="submit_step_details">填写应用名称或 APK / GitHub 链接</string>
+    <string name="submit_step_review">安全校验通过后同步上架市场</string>
+    <string name="submit_confirm">我知道了</string>
+    <string name="submit_back_hint">按返回键关闭</string>
+
     <string name="perm_dialog_title">允许安装应用</string>
     <string name="perm_dialog_direct">安装应用前，需要允许「TVBee市场」安装未知来源的应用。打开开关后按返回键回来即可。</string>
     <string name="perm_dialog_indirect">安装应用前，请确保在系统设置「账号与安全 / 安全和限制」中开启「允许安装未知来源的应用」。如果已经开启，可直接选择「继续安装」。</string>

@@ -4,32 +4,40 @@ import android.Manifest
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
-import androidx.compose.ui.layout.layout
-import androidx.compose.ui.zIndex
-import androidx.compose.ui.graphics.CompositingStrategy
-import android.os.SystemClock
-import androidx.compose.runtime.withFrameNanos
-import com.xingxuan.tv.ghcp.HomeLink
-import kotlinx.coroutines.flow.collectLatest
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Transition
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.FastOutLinearInEasing
-import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.runtime.key
+import androidx.compose.runtime.movableContentOf
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.layout.layout
+import com.xingxuan.tv.ghcp.HomeLink
+import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,7 +46,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -50,6 +57,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -58,8 +66,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
@@ -71,7 +79,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
@@ -86,12 +93,19 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.annotation.StringRes
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import com.xingxuan.tv.R
 import com.xingxuan.tv.XingXuanApp
 import com.xingxuan.tv.data.Analytics
@@ -104,7 +118,6 @@ import com.xingxuan.tv.install.InstallState
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.coroutineScope
 
 enum class Tab(@StringRes val labelRes: Int) {
     GitHub(R.string.tab_github),
@@ -117,12 +130,22 @@ enum class Tab(@StringRes val labelRes: Int) {
     Search(R.string.tab_search),
 }
 
+private sealed interface QrSheet {
+    data class Source(val title: String, val url: String) : QrSheet
+    data object Submit : QrSheet
+}
+
 sealed interface Route {
     data class Detail(val appId: String) : Route
     data class CollectionList(val id: String) : Route
     data class CategoryList(val category: String) : Route
     data class Charts(val initialMode: Int = 0) : Route
     data object Installed : Route
+}
+
+/** Repeated pushes of the same app still have independent focus owners. */
+private class RoutePage(val route: Route, val depth: Int) {
+    val entry = FocusRequester()
 }
 
 /** Everything a screen needs to navigate and act; one instance per Root. */
@@ -195,6 +218,8 @@ fun Root(app: XingXuanApp, initialSplash: Boolean = false) {
     val selfUpdate by app.self.entry.collectAsState()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val edgeBounce = remember(scope) { EdgeBounceController(scope) }
+    val frame = remember { FocusFrameController() }
 
     var splashVisible by remember { mutableStateOf(initialSplash) }
 
@@ -203,10 +228,10 @@ fun Root(app: XingXuanApp, initialSplash: Boolean = false) {
     // the page follows once focus rests (or immediately on OK / Down).
     var tab by remember { mutableStateOf(Tab.Home) }
     val pendingTab = remember { mutableStateOf(Tab.Home) }
-    val stack = remember { mutableStateListOf<Route>() }
-    val lastDepth = remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    val stack = remember { mutableStateListOf<RoutePage>() }
+    fun push(route: Route) { stack.add(RoutePage(route, stack.size + 1)) }
     var menuFor by remember { mutableStateOf<AppEntry?>(null) }
-    var qr by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var qr by remember { mutableStateOf<QrSheet?>(null) }
     var toast by remember { mutableStateOf<String?>(null) }
     var permissionPrompt by remember { mutableStateOf<InstallEvent.NeedsUnknownSourcesPermission?>(null) }
     var storagePermissionAppId by remember { mutableStateOf<String?>(null) }
@@ -222,34 +247,37 @@ fun Root(app: XingXuanApp, initialSplash: Boolean = false) {
     val lists = remember { Tab.entries.associateWith { LazyListState(prefetchStrategy = LazyListPrefetchStrategy(nestedPrefetchItemCount = 2)) } }
     val homeScroll = rememberScrollState()
     val tabFocus = remember { Tab.entries.associateWith { FocusRequester() } }
+    val submitFocus = remember { FocusRequester() }
     var tabBarFocused by remember { mutableStateOf(false) }
     // One pair per page: while two pages cross-fade, each keeps its own requesters, so focus can't land in the outgoing one.
     val contentFocus = remember { Tab.entries.associateWith { FocusRequester() } }
     val entryFocus = remember { Tab.entries.associateWith { FocusRequester() } }
     val focusMemory = remember { Tab.entries.associateWith { FocusMemory() } }
-    val routeEntry = remember { FocusRequester() }
 
     // Tab pages are built once and then kept: switching only animates layers. `alive` is the build order.
     val alive = remember { mutableStateListOf(Tab.Home) }
-    var dir by remember { mutableIntStateOf(1) }
-    var warming by remember { mutableStateOf<Tab?>(null) }
-    var onScreen by remember { mutableStateOf(Tab.Home) }
     val go: (Tab) -> Unit = { t ->
         if (t != tab) {
-            val n = Tab.entries.size
-            val diff = t.ordinal - tab.ordinal
-            dir = when {
-                diff == -(n - 1) -> 1   // wrapped right: Search -> GitHub
-                diff == (n - 1) -> -1   // wrapped left: GitHub -> Search
-                diff > 0 -> 1
-                else -> -1
-            }
             if (t !in alive) alive.add(t)
             tab = t
         }
     }
     val showTab: (Tab) -> Unit = { t -> pendingTab.value = t; go(t) }
     val focusPage: (Tab) -> Boolean = { t -> entryFocus.getValue(t).tryFocus() || contentFocus.getValue(t).tryFocus() }
+
+    // Deferred entry must not steal focus after the user has already changed tabs or opened a screen.
+    val entryJob = remember { arrayOfNulls<Job>(1) }
+    fun enterWhenPlaced(t: Tab) {
+        entryJob[0]?.cancel()
+        edgeBounce.suppress()
+        entryJob[0] = scope.launch {
+            repeat(6) {
+                withFrameNanos { }
+                if (tab != t || pendingTab.value != t || stack.isNotEmpty() || frame.dialogs > 0) return@launch
+                if (frame.focused?.page == t || focusPage(t)) return@launch
+            }
+        }
+    }
 
     val cannotOpenMsg = stringResource(R.string.toast_cannot_open)
     val start: (Intent) -> Unit = { i ->
@@ -266,16 +294,13 @@ fun Root(app: XingXuanApp, initialSplash: Boolean = false) {
         Nav(
             catalog = { app.catalog.catalog.value }, states = { app.installs.states.value }, installs = app.installs,
             analytics = app.analytics,
-            open = { stack.add(it) },
+            open = ::push,
             selectTab = { t ->
                 stack.clear()
                 showTab(t)
-                scope.launch {
-                    withFrameNanos { }; withFrameNanos { }
-                    focusPage(t)
-                }
+                enterWhenPlaced(t)
             },
-            menu = { menuFor = it }, showQr = { t, u -> qr = t to u },
+            menu = { menuFor = it }, showQr = { t, u -> qr = QrSheet.Source(t, u) },
             toast = { toast = it }, startActivity = start, showUpdate = { updateOpen = true },
             prefetch = { a ->
                 // Only for the tile focus rests on: sweeping along a shelf starts nothing.
@@ -301,29 +326,11 @@ fun Root(app: XingXuanApp, initialSplash: Boolean = false) {
             }
         }
     }
-    // Fade through: only one page is ever drawn. The page on screen fades out while drifting away, and only then
-    // does the new one fade in, gliding in from the side you moved towards. Pages never overlap, so nothing can
-    // show through anything (no ghosting, no off-screen buffers). A change of mind mid-way carries on from the
-    // current alpha / offset instead of jumping.
-    val pageAlpha = remember { Animatable(1f) }
-    val pageShift = remember { Animatable(0f) } // fraction of the page width
-    LaunchedEffect(tab) {
-        val t = tab
-        if (onScreen != t) {
-            if (pageAlpha.value > 0f) coroutineScope {
-                launch { pageShift.animateTo(if (Perf.lite) 0f else -dir * EXIT_SHIFT, PageOut) }
-                pageAlpha.animateTo(0f, PageOut)
-            }
-            onScreen = t
-            pageShift.snapTo(if (Perf.lite) 0f else dir * ENTER_SHIFT)
-        }
-        coroutineScope {
-            launch { pageShift.animateTo(0f, PageGlideIn) }
-            pageAlpha.animateTo(1f, PageFadeIn)
-        }
-    }
-    val covered = stack.isNotEmpty()
-    val top = stack.lastOrNull()
+    val page = stack.lastOrNull()
+    val covered = page != null
+    val top = page?.route
+    val routes = updateTransition(page, label = "routes")
+    val tabs = updateTransition(tab, label = "tabs")
     // One screen_view per page actually shown: the tab layer when nothing is pushed, else the top screen.
     LaunchedEffect(tab, top) {
         when (val r = top) {
@@ -345,20 +352,6 @@ fun Root(app: XingXuanApp, initialSplash: Boolean = false) {
             Route.Installed -> app.analytics.screen("installed")
         }
     }
-    // A screen pushed straight from the tab layer zooms and fades in over it, on its own opaque background, while the
-    // layer stays fully drawn underneath and eases back (no dip to the background); deeper pushes and all pops switch
-    // at once.
-    val routeIn = remember(top) { Animatable(if (top != null && stack.size == 1 && lastDepth.intValue == 0) 0f else 1f) }
-    LaunchedEffect(routeIn) {
-        if (routeIn.value < 1f) {
-            // Building a detail page takes a few long frames on a TV box; start the clock only once it has been laid
-            // out and drawn, or most of the animation passes before its first visible frame.
-            repeat(3) { withFrameNanos { } }
-        }
-        routeIn.animateTo(1f, tween(if (Perf.lite) 160 else PUSH_MS, easing = TvEase))
-    }
-    SideEffect { lastDepth.intValue = stack.size }
-    val lastKeyAt = remember { longArrayOf(0L) }
     val barAtPush = remember { booleanArrayOf(false, false) } // [focus was on the tab bar, layer was covered]
 
     // Entering a page always goes to an explicit element: the page group itself has no restorer, because a
@@ -366,7 +359,7 @@ fun Root(app: XingXuanApp, initialSplash: Boolean = false) {
     LaunchedEffect(splashVisible) {
         if (!splashVisible) {
             delay(if (initialSplash) 40 else 250)
-            if (stack.isEmpty()) focusPage(tab)
+            if (stack.isEmpty() && frame.focused == null && frame.dialogs == 0) focusPage(tab)
         }
     }
     // A card picked on the GenTV home: open the target app detail, topic list, installed updates, or tab.
@@ -393,10 +386,7 @@ fun Root(app: XingXuanApp, initialSplash: Boolean = false) {
                     menuFor = null; qr = null
                     stack.clear()
                     showTab(targetTab)
-                    scope.launch {
-                        withFrameNanos { }; withFrameNanos { }
-                        focusPage(targetTab)
-                    }
+                    enterWhenPlaced(targetTab)
                 }
                 else -> {
                     val route = when (link) {
@@ -407,11 +397,11 @@ fun Root(app: XingXuanApp, initialSplash: Boolean = false) {
                         HomeLink.Installed -> Route.Installed
                         is HomeLink.TabDestination -> null
                     }
-                    if (route == null || stack.lastOrNull() == route) return@collect
+                    if (route == null || stack.lastOrNull()?.route == route) return@collect
                     splashVisible = false
                     menuFor = null; qr = null
                     stack.clear()
-                    stack.add(route)
+                    push(route)
                 }
             }
         }
@@ -431,7 +421,7 @@ fun Root(app: XingXuanApp, initialSplash: Boolean = false) {
         if (!barAtPush[1]) return@LaunchedEffect // first launch: handled above
         barAtPush[1] = false
         withFrameNanos { }; withFrameNanos { }
-        if (barAtPush[0]) runCatching { tabFocus.getValue(pendingTab.value).requestFocus() }
+        if (barAtPush[0]) tabFocus.getValue(pendingTab.value).tryFocus()
         else {
             // The exact element we left; if it is gone (e.g. scrolled out of a lazy row), the page's entry element.
             if (focusMemory.getValue(tab).last?.tryFocus() != true) focusPage(tab)
@@ -468,16 +458,21 @@ fun Root(app: XingXuanApp, initialSplash: Boolean = false) {
             stack.isNotEmpty() -> stack.removeAt(stack.lastIndex)
             !tabBarFocused -> scope.launch {
                 if (tab == Tab.Home) homeScroll.animateScrollTo(0) else list.animateScrollToItem(0)
-                tabFocus.getValue(tab).requestFocus()
+                tabFocus.getValue(tab).tryFocus()
             }
             tab != Tab.Home || pendingTab.value != Tab.Home -> {
-                showTab(Tab.Home); scope.launch { tabFocus.getValue(Tab.Home).requestFocus() }
+                showTab(Tab.Home); scope.launch { tabFocus.getValue(Tab.Home).tryFocus() }
             }
             else -> exitOpen = true
         }
     }
 
-    CompositionLocalProvider(LocalNav provides nav, LocalStats provides stats) {
+    LaunchedEffect(tab, page) { edgeBounce.suppress(DEPTH_MS.toLong()) }
+
+    CompositionLocalProvider(
+        LocalNav provides nav, LocalStats provides stats, LocalEdgeBounce provides edgeBounce,
+        LocalFocusFrame provides frame,
+    ) {
         Box(
             Modifier
                 .fillMaxSize()
@@ -494,10 +489,30 @@ fun Root(app: XingXuanApp, initialSplash: Boolean = false) {
                         onDrawBehind { drawRect(wash) }
                     },
                 )
+        ) {
+          // A settled destination starts a fresh flight. Switching layers keeps the same motion.
+          val motion = if (!splashVisible && routes.currentState === page && !routes.isRunning &&
+              (covered || tabBarFocused || (tabs.currentState == tab && !tabs.isRunning))
+          ) {
+              rememberFocusFrameMotion(
+                  frame, page = page?.entry ?: tab, allowBar = !covered,
+                  scrolling = { !covered && (if (tab == Tab.Home) homeScroll.isScrollInProgress else list.isScrollInProgress) },
+                  fallback = {
+                      if (page != null) page.entry.tryFocus()
+                      else focusPage(tab) || tabFocus.getValue(tab).tryFocus()
+                  },
+              )
+          } else null
+          if (motion != null && !covered && tab == Tab.Charts) {
+              FocusFrameLayer(motion, Modifier.matchParentSize(), behindContent = true)
+          }
+          // All motion is confined to descendants of this foreground host.
+          Box(
+            Modifier.fillMaxSize()
+                .edgeBounceHost(edgeBounce, frame)
                 .onPreviewKeyEvent { e ->
-                    lastKeyAt[0] = SystemClock.uptimeMillis()
-                    if (!splashVisible && e.type == KeyEventType.KeyUp && e.key == Key.Menu && stack.lastOrNull() != Route.Installed) {
-                        stack.add(Route.Installed); true
+                    if (!splashVisible && e.type == KeyEventType.KeyUp && e.key == Key.Menu && stack.lastOrNull()?.route != Route.Installed) {
+                        push(Route.Installed); true
                     } else false
                 },
         ) {
@@ -505,121 +520,115 @@ fun Root(app: XingXuanApp, initialSplash: Boolean = false) {
             Box(
                 Modifier
                     .fillMaxSize()
-                    .placedIf { stack.isEmpty() || routeIn.value < 1f }
-                    // Not faded: ModulateAlpha fades draw calls but not the shadows of the cards inside, so a fading
-                    // layer left their outlines showing through the new screen. It stays opaque under the incoming
-                    // screen (which covers it completely) and only recedes a little.
-                    .graphicsLayer {
-                        val s = if (stack.isEmpty() || Perf.lite) 1f else 1f - PUSH_RECEDE * routeIn.value
-                        scaleX = s; scaleY = s
-                    }
+                    .placedIf { stack.isEmpty() || routes.currentState == null }
                     // Between a push and the new screen taking focus, keys must not reach a hidden tile (Back still passes).
                     .onPreviewKeyEvent { e -> stack.isNotEmpty() && e.key != Key.Back }
                     // …nor may focus move into the layer while it fades out under the new screen.
                     .focusProperties { onEnter = { if (stack.isNotEmpty()) cancelFocusChange() } }
                     .focusGroup(),
             ) {
-                  // Pages get their own box so a page's zIndex only orders it among pages, always under the tab bar.
-                  Box(Modifier.fillMaxSize()) {
-                    alive.forEach { t ->
-                        key(t) {
-                            val entry = entryFocus.getValue(t)
-                            TabPage(
-                                active = t == tab, shown = t == onScreen, alpha = { pageAlpha.value }, shift = { pageShift.value },
-                                covered = covered, warm = { warming == t },
-                            ) {
-                                CompositionLocalProvider(LocalEntryFocus provides entry, LocalFocusMemory provides focusMemory.getValue(t)) {
-                                    Box(Modifier.fillMaxSize().focusRequester(contentFocus.getValue(t)).focusGroup()) {
-                                        val l = lists.getValue(t)
-                                        when (t) {
-                                            Tab.GitHub -> GitHubFeaturedScreen(catalog, states, l)
-                                            Tab.Home -> DiscoverScreen(catalog, states, homeScroll)
-                                            Tab.Charts -> ChartsScreen(catalog, states, l)
-                                            Tab.Video -> SubCategoryTabScreen(catalog, states, l, setOf("video"), VIDEO_SUBS)
-                                            Tab.Games -> SubCategoryTabScreen(catalog, states, l, setOf("game"), GAME_SUBS)
-                                            Tab.Tools -> SubCategoryTabScreen(catalog, states, l, setOf("tool", "launcher", "screensaver"), TOOL_SUBS)
-                                            Tab.Family -> SubCategoryTabScreen(catalog, states, l, setOf("family"), FAMILY_SUBS)
-                                            Tab.Search -> SearchScreen(catalog, states, l)
-                                        }
-                                    }
-                                }
+                TabPages(tabs, tab, alive) { t ->
+                    CompositionLocalProvider(
+                        LocalEntryFocus provides entryFocus.getValue(t), LocalFocusMemory provides focusMemory.getValue(t),
+                        LocalFramePage provides t, LocalPageActive provides (t == tab && !covered),
+                    ) {
+                        Box(Modifier.fillMaxSize().focusRequester(contentFocus.getValue(t)).focusGroup()) {
+                            val l = lists.getValue(t)
+                            when (t) {
+                                Tab.GitHub -> GitHubFeaturedScreen(catalog, states, l)
+                                Tab.Home -> DiscoverScreen(catalog, states, homeScroll)
+                                Tab.Charts -> ChartsScreen(catalog, states, l)
+                                Tab.Video -> SubCategoryTabScreen(catalog, states, l, setOf("video"), VIDEO_SUBS)
+                                Tab.Games -> SubCategoryTabScreen(catalog, states, l, setOf("game"), GAME_SUBS)
+                                Tab.Tools -> SubCategoryTabScreen(catalog, states, l, setOf("tool", "launcher", "screensaver"), TOOL_SUBS)
+                                Tab.Family -> SubCategoryTabScreen(catalog, states, l, setOf("family"), FAMILY_SUBS)
+                                Tab.Search -> SearchScreen(catalog, states, l)
                             }
                         }
                     }
-                  }
-                    TabBar(
-                        current = { pendingTab.value },
-                        atTop = { atTopState.value },
-                        tabBarFocused = tabBarFocused,
-                        covered = covered,
-                        isSearch = tab == Tab.Search,
-                        requesters = tabFocus,
-                        onFocusChanged = { tabBarFocused = it },
-                        onFocusTab = { pendingTab.value = it },
-                        onClickTab = showTab,
-                        onDown = {
-                            val t = pendingTab.value
-                            if (t == tab) focusPage(t)
-                            else {
-                                // Down before the page caught up: show it now, focus it once it has been composed.
-                                showTab(t)
-                                scope.launch {
-                                    withFrameNanos { }; withFrameNanos { }
-                                    focusPage(t)
-                                }
-                                true
-                            }
-                        },
-                    )
-            }
-            if (top != null) {
-              // Coming back (stack popped) → the tile we left takes focus; pushing a new screen → its entry element.
-              val returning = remember(top) { stack.size < lastDepth.intValue && nav.returnFocus != null }
-              LaunchedEffect(top) {
-                  if (top !is Route.Detail && !returning) { delay(120); runCatching { routeEntry.requestFocus() } }
-              }
-              CompositionLocalProvider(LocalEntryFocus provides routeEntry) {
-               Box(
-                   Modifier
-                       .fillMaxSize()
-                       .graphicsLayer {
-                           val t = routeIn.value
-                           // Opaque well before the zoom settles, so the page underneath doesn't linger faintly through
-                           // the ease-out tail. Never quite 0 while it waits: the layer is drawn (and its offscreen
-                           // buffer made) up front.
-                           alpha = (t * 1.8f).coerceIn(0.01f, 1f)
-                           // Composited as one layer while it fades, so its own shadows fade with it too.
-                           compositingStrategy = if (t < 1f) CompositingStrategy.Offscreen else CompositingStrategy.Auto
-                       }
-                       // Its own opaque page background, full screen (not zoomed): nothing underneath shows through.
-                       .then(if (Perf.lite) Modifier.background(Palette.bg) else Modifier.background(Palette.pageBrush)),
-               ) {
-               Box(
-                   Modifier.fillMaxSize().graphicsLayer {
-                       if (!Perf.lite) { val s = PUSH_FROM + (1f - PUSH_FROM) * routeIn.value; scaleX = s; scaleY = s }
-                   },
-               ) {
-                when (val r = top) {
-                    is Route.Detail -> catalog.app(r.appId)?.let { DetailScreen(it, catalog, states) }
-                    is Route.CollectionList -> catalog.collections.firstOrNull { it.id == r.id }?.let { c ->
-                        AppGridScreen(c.title, c.subtitle, catalog.apps(c.apps), states)
-                    }
-                    is Route.CategoryList -> AppGridScreen(
-                        categoryTitle(r.category),
-                        null,
-                        catalog.apps.filter {
-                            if (r.category == "github") it.isGitHub
-                            else if (r.category == "tool") it.category in setOf("tool", "launcher", "screensaver")
-                            else it.category == r.category
-                        }.sortedWith(compareBy<AppEntry> { it.tier }.thenByDescending { it.popularity }.thenByDescending { it.stars }),
-                        states,
-                    )
-                    is Route.Charts -> ChartsScreen(catalog, states, rememberLazyListState(), initialMode = r.initialMode, topPad = 96)
-                    Route.Installed -> InstalledScreen(catalog, states, selfUpdate)
                 }
-               }
-               }
-              }
+                TabBar(
+                    current = { pendingTab.value },
+                    atTop = { atTopState.value },
+                    barHasFocus = { tabBarFocused },
+                    covered = covered,
+                    isSearch = tab == Tab.Search,
+                    requesters = tabFocus,
+                    submitFocus = submitFocus,
+                    onSubmitFocused = { pendingTab.value = tab },
+                    onSubmit = { qr = QrSheet.Submit },
+                    onFocusChanged = { tabBarFocused = it },
+                    onFocusTab = { pendingTab.value = it },
+                    onClickTab = showTab,
+                    onDown = {
+                        val t = pendingTab.value
+                        if (t != tab) {
+                            showTab(t)
+                            enterWhenPlaced(t)
+                        } else if (!focusPage(t)) enterWhenPlaced(t)
+                        true
+                    },
+                )
+            }
+            // The lower layer stays opaque. Only the upper page needs a fading render layer.
+            routes.AnimatedContent(
+                modifier = Modifier.fillMaxSize(),
+                transitionSpec = {
+                    val spec = tween<Float>(DEPTH_MS, easing = FastOutSlowInEasing)
+                    val depth = targetState?.depth ?: 0
+                    val transform = if (depth < (initialState?.depth ?: 0)) {
+                        EnterTransition.None togetherWith (fadeOut(spec) + scaleOut(spec, targetScale = 0.97f))
+                    } else {
+                        (fadeIn(spec) + scaleIn(spec, initialScale = 0.96f)) togetherWith ExitTransition.KeepUntilTransitionsFinished
+                    }
+                    transform.apply { targetContentZIndex = depth.toFloat() }.using(null)
+                },
+            ) { scene ->
+                if (scene == null) return@AnimatedContent
+                val active = scene === page
+                LaunchedEffect(active) {
+                    if (!active) return@LaunchedEffect
+                    // A restored tile gets first choice. Never reset a D-pad move made during entry.
+                    withFrameNanos { }
+                    withFrameNanos { }
+                    if (stack.lastOrNull() === scene && frame.dialogs == 0 && frame.focused?.page !== scene.entry) {
+                        scene.entry.tryFocus()
+                    }
+                }
+                CompositionLocalProvider(
+                    LocalEntryFocus provides scene.entry, LocalFramePage provides scene.entry, LocalPageActive provides active,
+                ) {
+                    Box(
+                        Modifier.fillMaxSize()
+                            .onPreviewKeyEvent { !active && it.key != Key.Back }
+                            .focusProperties { onEnter = { if (!active) cancelFocusChange() } }
+                            .focusGroup()
+                            .then(if (Perf.lite) Modifier.background(Palette.bg) else Modifier.background(Palette.pageBrush)),
+                    ) {
+                        // A pushed chart has its own opaque background above the tab layer.
+                        if (active && scene.route is Route.Charts && motion != null) {
+                            FocusFrameLayer(motion, Modifier.matchParentSize(), behindContent = true)
+                        }
+                        when (val r = scene.route) {
+                            is Route.Detail -> catalog.app(r.appId)?.let { DetailScreen(it, catalog, states) }
+                            is Route.CollectionList -> catalog.collections.firstOrNull { it.id == r.id }?.let { c ->
+                                AppGridScreen(c.title, c.subtitle, catalog.apps(c.apps), states)
+                            }
+                            is Route.CategoryList -> AppGridScreen(
+                                categoryTitle(r.category),
+                                null,
+                                catalog.apps.filter {
+                                    if (r.category == "github") it.isGitHub
+                                    else if (r.category == "tool") it.category in setOf("tool", "launcher", "screensaver")
+                                    else it.category == r.category
+                                }.sortedWith(compareBy<AppEntry> { it.tier }.thenByDescending { it.popularity }.thenByDescending { it.stars }),
+                                states,
+                            )
+                            is Route.Charts -> ChartsScreen(catalog, states, rememberLazyListState(), initialMode = r.initialMode, topPad = 96)
+                            Route.Installed -> InstalledScreen(catalog, states, selfUpdate)
+                        }
+                    }
+                }
             }
 
             AnimatedVisibility(
@@ -633,13 +642,26 @@ fun Root(app: XingXuanApp, initialSplash: Boolean = false) {
                         .padding(horizontal = 40.dp, vertical = 22.dp),
                 ) { Txt(toast ?: "", ts(26, 500)) }
             }
-            if (splashVisible) {
-                SplashOverlay(onFinished = { splashVisible = false })
-            }
+          }
+          if (splashVisible) {
+              SplashOverlay(onFinished = { splashVisible = false })
+          } else if (motion != null) {
+              FocusFrameLayer(motion, Modifier.matchParentSize())
+          }
         }
 
         menuFor?.let { a -> AppMenu(a, states[a.id], onDismiss = { menuFor = null }) }
-        qr?.let { (title, url) -> QrDialog(title, url) { qr = null } }
+        when (val sheet = qr) {
+            is QrSheet.Source -> QrDialog(sheet.title, sheet.url) { qr = null }
+            QrSheet.Submit -> SubmitAppDialog {
+                qr = null
+                scope.launch {
+                    withFrameNanos { }
+                    if (qr == null && stack.isEmpty()) submitFocus.tryFocus()
+                }
+            }
+            null -> Unit
+        }
         if (updateOpen) selfUpdate?.let { s -> UpdateDialog(s, states[s.id]) { updateOpen = false } }
         if (exitOpen) {
             val downloading = states.values.any { it is InstallState.Downloading || it is InstallState.Verifying }
@@ -675,20 +697,13 @@ fun Root(app: XingXuanApp, initialSplash: Boolean = false) {
     }
 }
 
-private fun FocusRequester.tryFocus(): Boolean = runCatching { requestFocus(FocusDirection.Enter) }.getOrDefault(false)
-
 /** How long focus must rest on a tab before its page is built (the highlight's 240 ms lift finishes first). */
 private const val TAB_SETTLE_MS = 220L
 /** …and before switching to a page that is already built (only a layer animation). */
 private const val TAB_SETTLE_BUILT_MS = 90L
-private const val PREWARM_START_MS = 2500L
-private const val PUSH_MS = 340
-/** A pushed screen grows in from this scale… */
-private const val PUSH_FROM = 0.94f
-/** …while the tab layer under it shrinks by this much. */
-private const val PUSH_RECEDE = 0.03f
+private const val TAB_MS = 190
+private const val DEPTH_MS = 220
 private const val PREFETCH_DWELL_MS = 350L
-private const val PREWARM_IDLE_MS = 1200L
 
 /** False while a tab page is off screen (another tab, or covered by a pushed screen): endless work should pause. */
 val LocalPageActive = compositionLocalOf { true }
@@ -699,46 +714,54 @@ private fun Modifier.placedIf(show: () -> Boolean) = layout { m, c ->
     layout(p.width, p.height) { if (show()) p.place(0, 0) }
 }
 
-/**
- * One kept-alive tab page; switching only changes layer properties, so nothing is rebuilt or re-measured.
- * Only the page [shown] is drawn, with Root's shared [alpha] / [shift] (see the fade-through in Root). The [active]
- * page — the one the tab bar points at — is placed (and so focusable, e.g. on Down) the moment it is chosen,
- * but stays invisible until the page before it has faded out.
- */
+/** Move the same composition between AnimatedContent and unplaced storage. This preserves
+ * search text, shelf positions and focus memory without composing intermediate tabs. */
 @Composable
-private fun TabPage(
-    active: Boolean, shown: Boolean, alpha: () -> Float, shift: () -> Float, covered: Boolean, warm: () -> Boolean,
-    content: @Composable () -> Unit,
-) {
-    val activeNow = rememberUpdatedState(active)
-    Box(
-        Modifier
-            .fillMaxSize()
-            .zIndex(if (shown) 1f else 0f)
-            .placedIf { shown || active || warm() }
-            // ModulateAlpha: the fade multiplies into each draw instead of rendering the page off-screen first.
-            // Alpha 0 (a page waiting for its turn, or one being warmed up) is skipped by the renderer altogether.
-            .graphicsLayer {
-                this.alpha = if (shown) alpha() else 0f
-                translationX = if (shown) shift() * size.width else 0f
-                compositingStrategy = CompositingStrategy.ModulateAlpha
+private fun TabPages(tabs: Transition<Tab>, selected: Tab, alive: List<Tab>, content: @Composable (Tab) -> Unit) {
+    val latest by rememberUpdatedState(content)
+    val pages = remember { Tab.entries.associateWith { t -> movableContentOf { latest(t) } } }
+    val previous = if (tabs.currentState != selected || tabs.isRunning) tabs.segment.initialState else null
+    Box(Modifier.fillMaxSize()) {
+        Box(Modifier.placedIf { false }.focusProperties { onEnter = { cancelFocusChange() } }.focusGroup()) {
+            alive.forEach { t ->
+                if (t != selected && t != previous) key(t) { pages.getValue(t)() }
             }
-            // A page on its way out must never take focus, even for the instant it is still placed.
-            .focusProperties { onEnter = { if (!activeNow.value) cancelFocusChange() } }
-            .focusGroup(),
-    ) {
-        CompositionLocalProvider(LocalPageActive provides (active && !covered), content = content)
+        }
+        tabs.AnimatedContent(
+            modifier = Modifier.fillMaxSize(),
+            transitionSpec = { (EnterTransition.None togetherWith ExitTransition.KeepUntilTransitionsFinished).using(null) },
+        ) { t ->
+            // During a reversal there can be older exit slots. Only the latest pair may draw.
+            if (t != selected && t != previous) return@AnimatedContent
+            val entering = t == selected
+            val search = t == Tab.Search
+            val other = if (entering) previous ?: selected else selected
+            val direction = if (t.ordinal > other.ordinal) 1f else -1f
+            val progress = transition.animateFloat(
+                transitionSpec = { tween(if (search) DEPTH_MS else TAB_MS, easing = FastOutSlowInEasing) },
+                label = "tabVisibility",
+            ) { if (it == EnterExitState.Visible) 1f else 0f }
+            Box(
+                Modifier.fillMaxSize()
+                    .graphicsLayer {
+                        // One layer-only clock for opacity and travel. No per-frame layout or size animation.
+                        alpha = progress.value
+                        compositingStrategy = CompositingStrategy.ModulateAlpha
+                        if (search) {
+                            val scale = 1f - (if (entering) 0.04f else 0.03f) * (1f - alpha)
+                            scaleX = scale
+                            scaleY = scale
+                        } else {
+                            translationX = direction * 22.dp.toPx() * (1f - alpha)
+                        }
+                    }
+                    .onPreviewKeyEvent { !entering && it.key != Key.Back }
+                    .focusProperties { onEnter = { if (!entering) cancelFocusChange() } }
+                    .focusGroup(),
+            ) { pages.getValue(t)() }
+        }
     }
 }
-
-/** The page being left: quick, so the next one isn't kept waiting. */
-private val PageOut get() = tween<Float>(if (Perf.lite) 90 else 110, easing = FastOutLinearInEasing)
-/** The page arriving: opacity eases in gently, the glide settles with the focus motion's long soft tail. */
-private val PageFadeIn get() = tween<Float>(if (Perf.lite) 180 else 240, easing = LinearOutSlowInEasing)
-private val PageGlideIn get() = tween<Float>(if (Perf.lite) 180 else 360, easing = TvEase)
-
-private const val ENTER_SHIFT = 1f / 24
-private const val EXIT_SHIFT = 1f / 48
 
 @Composable
 fun categoryTitle(c: String) = when (c) {
@@ -754,66 +777,92 @@ fun categoryTitle(c: String) = when (c) {
 
 // ------------------------------------------------------------------ tab bar
 
+private val TabHeight = 62.dp
+
 @Composable
 private fun TabBar(
-    current: () -> Tab, atTop: () -> Boolean, tabBarFocused: Boolean, covered: Boolean, isSearch: Boolean,
-    requesters: Map<Tab, FocusRequester>,
+    current: () -> Tab, atTop: () -> Boolean, barHasFocus: () -> Boolean, covered: Boolean, isSearch: Boolean,
+    requesters: Map<Tab, FocusRequester>, submitFocus: FocusRequester,
+    onSubmitFocused: () -> Unit, onSubmit: () -> Unit,
     onFocusChanged: (Boolean) -> Unit, onFocusTab: (Tab) -> Unit, onClickTab: (Tab) -> Unit, onDown: () -> Boolean,
 ) {
     val selected = current()
+    val tabBarFocused = barHasFocus()
     val visible = atTop() || tabBarFocused
     val focusable = !covered && (visible || isSearch)
     // Show/hide is read only in the layer block: sliding the bar never recomposes Root or the pages.
     val shown = animateFloatAsState(if (visible) 1f else 0f, tween(220, easing = TvEase), label = "tabBar")
-    var anyFocused by remember { mutableStateOf(false) }
+    var submitFocused by remember { mutableStateOf(false) }
+    val tabs = Tab.entries
+    val labels = tabs.map { stringResource(it.labelRes) }
+    // Leave equal space for the brand and the action. Long translations use less padding, not clipped labels.
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val horizontalInset = 24.dp
+    val labelPadding = remember(labels, measurer, density) {
+        val widths = labels.dropLast(1).sumOf { measurer.measure(it, ts(28, 600), softWrap = false).size.width }
+        with(density) {
+            val fixed = horizontalInset * 2 + 4.dp * tabs.lastIndex + TabHeight // outer insets, gaps, search
+            ((1056.dp - fixed - widths.toDp()) / (2 * tabs.lastIndex)).coerceIn(8.dp, 26.dp)
+        }
+    }
     Box(
-        Modifier.fillMaxWidth().padding(top = 44.dp).graphicsLayer {
-            alpha = shown.value; translationY = (-30).dp.toPx() * (1f - shown.value)
-        },
+        Modifier
+            .fillMaxWidth()
+            .padding(top = 64.dp, start = 90.dp, end = 90.dp)
+            .graphicsLayer {
+                alpha = shown.value
+                translationY = (-30).dp.toPx() * (1f - shown.value)
+            }
+            // The action shares the tab group's Down/Up behaviour without becoming a page.
+            .onFocusChanged { onFocusChanged(it.hasFocus) }
+            .focusProperties {
+                onEnter = {
+                    if (requestedFocusDirection != FocusDirection.Enter) requesters.getValue(current()).tryFocus()
+                }
+            }
+            .focusGroup()
+            .onPreviewKeyEvent { e -> e.key == Key.DirectionDown && e.type == KeyEventType.KeyDown && onDown() },
         contentAlignment = Alignment.Center,
     ) {
-        // Non-focusable miniature TVBee brand signature anchored on the top-left, aligned with the floating tab bar.
-        TvBeeMiniMark(
-            Modifier
-                .align(Alignment.CenterStart)
-                .padding(start = 78.dp),
-        )
+        TvBeeMiniMark(Modifier.align(Alignment.CenterStart))
         Row(
             Modifier
-                .graphicsLayer { shadowElevation = 14.dp.toPx(); shape = RoundedCornerShape(50); clip = true }
+                .graphicsLayer { shadowElevation = 14.dp.toPx(); shape = CircleShape; clip = true }
                 .background(Palette.bar)
-                .padding(8.dp)
-                // Coming up from the page, focus always lands on the current page's tab — never on whichever
-                // tab happens to sit above the focused tile (focusing a tab switches pages).
-                .focusProperties {
-                    onEnter = {
-                        if (requestedFocusDirection != FocusDirection.Enter) requesters.getValue(current()).requestFocus()
-                    }
-                }
-                .focusGroup()
-                .onFocusChanged { anyFocused = it.hasFocus; onFocusChanged(it.hasFocus) }
-                // The page behind the bar spans the whole screen, so geometric focus search can't
-                // see it as "below" the tabs: hand focus to the page explicitly.
-                .onPreviewKeyEvent { e -> e.key == Key.DirectionDown && e.type == KeyEventType.KeyDown && onDown() },
+                .padding(horizontal = horizontalInset, vertical = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            val tabs = Tab.entries
             tabs.forEachIndexed { idx, t ->
-                val prev = tabs[(idx - 1 + tabs.size) % tabs.size]
-                val next = tabs[(idx + 1) % tabs.size]
                 TabItem(
-                    t,
+                    t, labels[idx], labelPadding,
                     selected = t == selected,
-                    barFocused = anyFocused,
+                    barFocused = tabBarFocused && !submitFocused,
                     enabled = focusable,
                     requester = requesters.getValue(t),
-                    leftTarget = requesters.getValue(prev),
-                    rightTarget = requesters.getValue(next),
+                    leftTarget = tabs.getOrNull(idx - 1)?.let(requesters::getValue) ?: FocusRequester.Cancel,
+                    rightTarget = tabs.getOrNull(idx + 1)?.let(requesters::getValue) ?: submitFocus,
                     onFocused = { onFocusTab(t) },
                     onClick = { onClickTab(t) },
                 )
             }
         }
+        SubmitAppButton(
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .focusRequester(submitFocus)
+                .focusProperties {
+                    canFocus = focusable
+                    left = requesters.getValue(Tab.Search)
+                    right = FocusRequester.Cancel
+                },
+            onFocus = {
+                submitFocused = it
+                // Sweeping past Search to submit must not switch pages behind the dialog.
+                if (it) onSubmitFocused()
+            },
+            onClick = onSubmit,
+        )
     }
 }
 
@@ -837,10 +886,10 @@ private fun TvBeeMiniMark(modifier: Modifier = Modifier) {
     ) {
         androidx.compose.foundation.Canvas(
             Modifier
-                .size(44.dp)
+                .size(64.dp)
                 .graphicsLayer {
                     if (!Perf.lite) shadowElevation = 8.dp.toPx()
-                    shape = RoundedCornerShape(13.dp)
+                    shape = RoundedCornerShape(18.dp)
                     clip = true
                 },
         ) {
@@ -874,9 +923,9 @@ private fun TvBeeMiniMark(modifier: Modifier = Modifier) {
             }
         }
         Column {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                Txt("TVBee", ts(23, 700, Palette.text, tracking = -0.03f))
-                Txt(stringResource(R.string.brand_suffix), ts(20, 600, Palette.secondary))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                Txt("TVBee", ts(34, 700, Palette.text, tracking = -0.03f))
+                Txt(stringResource(R.string.brand_suffix), ts(32, 600, Palette.text))
             }
         }
     }
@@ -884,7 +933,7 @@ private fun TvBeeMiniMark(modifier: Modifier = Modifier) {
 
 @Composable
 private fun TabItem(
-    t: Tab, selected: Boolean, barFocused: Boolean, enabled: Boolean,
+    t: Tab, label: String, labelPadding: Dp, selected: Boolean, barFocused: Boolean, enabled: Boolean,
     requester: FocusRequester, leftTarget: FocusRequester, rightTarget: FocusRequester,
     onFocused: () -> Unit, onClick: () -> Unit,
 ) {
@@ -898,9 +947,12 @@ private fun TabItem(
                 left = leftTarget
                 right = rightTarget
             }
-            .graphicsLayer { val s = 1f + 0.12f * p.value; scaleX = s; scaleY = s }
-            .tvClickable(onFocus = { focused = it; if (it) onFocused() }, onClick = onClick)
-            .height(62.dp),
+            .tvClickable(
+                scale = { 1f + 0.06f * p.value },
+                frameShape = if (t == Tab.Search) FocusFrameShape.Circle else FocusFrameShape.Pill,
+                onFocus = { focused = it; if (it) onFocused() }, onClick = onClick,
+            )
+            .then(if (t == Tab.Search) Modifier.size(TabHeight) else Modifier.height(TabHeight)),
         contentAlignment = Alignment.Center,
     ) {
         // Signature TVBee espresso-black focused capsule with soft shadow (echoing the bee's obsidian + honey DNA).
@@ -908,9 +960,10 @@ private fun TabItem(
             Modifier
                 .matchParentSize()
                 .graphicsLayer {
-                    alpha = p.value
-                    shadowElevation = (18.dp * p.value).toPx()
-                    shape = RoundedCornerShape(50)
+                    val lift = p.value
+                    alpha = lift
+                    shadowElevation = (18.dp * lift).toPx()
+                    shape = CircleShape
                     clip = true
                 }
                 .background(Palette.espresso),
@@ -920,10 +973,11 @@ private fun TabItem(
             selected && !barFocused -> Palette.text
             else -> Palette.tabIdle
         }
-        Box(Modifier.padding(horizontal = if (t == Tab.Search) 24.dp else 28.dp)) {
-            if (t == Tab.Search) SearchGlyph(color, 30)
-            else Txt(stringResource(t.labelRes), ts(28, if (focused || selected) 600 else 500, color))
-        }
+        if (t == Tab.Search) SearchGlyph(color, 30)
+        else Txt(
+            label, ts(28, if (focused || selected) 600 else 500, color),
+            Modifier.padding(horizontal = labelPadding), maxLines = 1,
+        )
         // Restrained honey-gold active indicator bar under the current tab while focus is down inside the page.
         if (selected && !barFocused && !focused) {
             Box(
@@ -932,8 +986,7 @@ private fun TabItem(
                     .padding(bottom = 7.dp)
                     .width(22.dp)
                     .height(3.5.dp)
-                    .clip(CircleShape)
-                    .background(Palette.honey),
+                    .background(Palette.honey, CircleShape),
             )
         }
     }
@@ -951,16 +1004,83 @@ fun SearchGlyph(color: Color, size: Int) {
 
 // ------------------------------------------------------------------ dialogs
 
+/** Keep the window (and its focus ownership) through the last exit frame. All close
+ * paths, including Back, run their action exactly once after the card has faded. */
 @Composable
-fun DialogPanel(onDismiss: () -> Unit, content: @Composable () -> Unit) {
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+internal fun DialogPanel(
+    onDismiss: () -> Unit,
+    surface: Color = Palette.bg,
+    padding: Dp = 48.dp,
+    dimAmount: Float = 0.32f,
+    content: @Composable (initial: FocusRequester, close: (() -> Unit) -> Unit) -> Unit,
+) {
+    val parent = LocalFocusFrame.current
+    DisposableEffect(parent) {
+        if (parent != null) parent.dialogs++
+        onDispose { if (parent != null) parent.dialogs-- }
+    }
+    var afterExit by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val close: (() -> Unit) -> Unit = remember { { action -> if (afterExit == null) afterExit = action } }
+    val dismiss by rememberUpdatedState(onDismiss)
+    Dialog(onDismissRequest = { close(dismiss) }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         DesignScale {
+            val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+            DisposableEffect(window) {
+                // The scrim is drawn below the panel. Avoid a second, abrupt platform dim.
+                window?.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+                window?.setWindowAnimations(0)
+                onDispose { }
+            }
+            val scope = rememberCoroutineScope()
+            val edgeBounce = remember(scope) { EdgeBounceController(scope) }
+            val frame = remember { FocusFrameController() }
+            val progress = remember { Animatable(0f) }
+            var settled by remember { mutableStateOf(false) }
+            val closing = afterExit != null
+            val initial = remember { FocusRequester() }
+            val windowFocused = LocalWindowInfo.current.isWindowFocused
+            LaunchedEffect(windowFocused, closing) {
+                if (!windowFocused || closing) return@LaunchedEffect
+                repeat(4) {
+                    withFrameNanos { }
+                    if (frame.focused != null || initial.tryFocus()) return@LaunchedEffect
+                }
+            }
+            LaunchedEffect(closing) {
+                progress.animateTo(if (closing) 0f else 1f, tween(180, easing = FastOutSlowInEasing))
+                if (closing) afterExit?.invoke() else settled = true
+            }
             Box(
-                Modifier
-                    .graphicsLayer { shadowElevation = 40.dp.toPx(); shape = RoundedCornerShape(34.dp); clip = true }
-                    .background(Palette.bg)
-                    .padding(48.dp),
-            ) { content() }
+                Modifier.fillMaxSize()
+                    .drawBehind { drawRect(Color.Black, alpha = dimAmount * progress.value) }
+                    .onPreviewKeyEvent { afterExit != null },
+                contentAlignment = Alignment.Center,
+            ) {
+                Spacer(Modifier.matchParentSize().pointerInput(Unit) { detectTapGestures { close(dismiss) } })
+                Box(
+                    Modifier
+                        .edgeBounceHost(edgeBounce, frame)
+                        .pointerInput(Unit) { detectTapGestures { } } // absorb taps inside the card
+                        .graphicsLayer {
+                            alpha = progress.value
+                            scaleX = 0.94f + 0.06f * alpha
+                            scaleY = scaleX
+                            shadowElevation = if (Perf.lite) 0f else 40.dp.toPx()
+                            shape = RoundedCornerShape(34.dp)
+                            clip = true
+                        }
+                        .background(surface)
+                        .padding(padding),
+                ) {
+                    CompositionLocalProvider(
+                        LocalEdgeBounce provides edgeBounce, LocalFocusFrame provides frame,
+                        LocalFramePage provides null, LocalFocusMemory provides null,
+                    ) { content(initial, close) }
+                }
+                if (settled && !closing) {
+                    rememberFocusFrameMotion(frame)?.let { FocusFrameLayer(it, Modifier.matchParentSize()) }
+                }
+            }
         }
     }
 }
@@ -968,8 +1088,7 @@ fun DialogPanel(onDismiss: () -> Unit, content: @Composable () -> Unit) {
 @Composable
 private fun AppMenu(app: AppEntry, state: InstallState?, onDismiss: () -> Unit) {
     val nav = LocalNav.current
-    val first = remember { FocusRequester() }
-    DialogPanel(onDismiss) {
+    DialogPanel(onDismiss) { first, close ->
         Column(Modifier.width(560.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             AppTileArtwork(
                 app,
@@ -986,45 +1105,41 @@ private fun AppMenu(app: AppEntry, state: InstallState?, onDismiss: () -> Unit) 
             }
             Column(verticalArrangement = Arrangement.spacedBy(18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 if (primaryLabel != null) {
-                    PillButton(primaryLabel, Modifier.focusRequester(first), minWidth = 460.dp, height = 72.dp) { onDismiss(); nav.primary(app) }
+                    PillButton(primaryLabel, Modifier.focusRequester(first), minWidth = 460.dp, height = 72.dp) { close { onDismiss(); nav.primary(app) } }
                 }
                 PillButton(stringResource(R.string.action_view_details), if (primaryLabel == null) Modifier.focusRequester(first) else Modifier, minWidth = 460.dp, height = 72.dp) {
-                    onDismiss(); nav.openApp(app, "menu")
+                    close { onDismiss(); nav.openApp(app, "menu") }
                 }
                 if (state is InstallState.Installed) {
-                    PillButton(stringResource(R.string.action_uninstall), minWidth = 460.dp, height = 72.dp) { onDismiss(); nav.uninstall(app) }
+                    PillButton(stringResource(R.string.action_uninstall), minWidth = 460.dp, height = 72.dp) { close { onDismiss(); nav.uninstall(app) } }
                 }
                 if (app.isGitHub && app.repoUrl.isNotBlank()) {
-                    PillButton(stringResource(R.string.action_source_repo), minWidth = 460.dp, height = 72.dp) { onDismiss(); nav.showQr(app.name, app.repoUrl) }
+                    PillButton(stringResource(R.string.action_source_repo), minWidth = 460.dp, height = 72.dp) { close { onDismiss(); nav.showQr(app.name, app.repoUrl) } }
                 }
             }
         }
     }
-    LaunchedEffect(Unit) { delay(60); runCatching { first.requestFocus() } }
 }
 
 @Composable
 private fun QrDialog(title: String, url: String, onDismiss: () -> Unit) {
-    val ok = remember { FocusRequester() }
-    DialogPanel(onDismiss) {
+    DialogPanel(onDismiss) { ok, close ->
         Column(Modifier.width(560.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Txt(title, ts(34, 600))
             Txt(
                 if ("github.com" in url) stringResource(R.string.qr_scan_github) else stringResource(R.string.qr_scan_source),
                 ts(22, 400, Palette.secondary), Modifier.padding(top = 8.dp, bottom = 30.dp),
             )
-            Box(Modifier.background(Color.White, RoundedCornerShape(20.dp)).padding(22.dp)) { QrCode(url, 300.dp) }
+            QrCode(url, 344.dp, Modifier.clip(RoundedCornerShape(20.dp)))
             Txt(url.removePrefix("https://").removePrefix("http://"), ts(22, 500, Palette.secondary), Modifier.padding(top = 24.dp, bottom = 30.dp), maxLines = 1)
-            PillButton(stringResource(R.string.action_ok), Modifier.focusRequester(ok), minWidth = 240.dp, height = 72.dp, onClick = onDismiss)
+            PillButton(stringResource(R.string.action_ok), Modifier.focusRequester(ok), minWidth = 240.dp, height = 72.dp, onClick = { close(onDismiss) })
         }
     }
-    LaunchedEffect(Unit) { delay(60); runCatching { ok.requestFocus() } }
 }
 
 @Composable
 private fun ExitDialog(downloading: Boolean, onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    val confirm = remember { FocusRequester() }
-    DialogPanel(onDismiss) {
+    DialogPanel(onDismiss) { confirm, close ->
         Column(Modifier.width(640.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             androidx.compose.foundation.Image(
                 androidx.compose.ui.res.painterResource(R.mipmap.ic_launcher),
@@ -1042,18 +1157,16 @@ private fun ExitDialog(downloading: Boolean, onConfirm: () -> Unit, onDismiss: (
                 Modifier.padding(top = 12.dp, bottom = 36.dp),
             )
             Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                PillButton(stringResource(R.string.exit_btn_confirm), Modifier.focusRequester(confirm), minWidth = 230.dp, height = 72.dp, onClick = onConfirm)
-                PillButton(stringResource(R.string.exit_btn_stay), minWidth = 230.dp, height = 72.dp, onClick = onDismiss)
+                PillButton(stringResource(R.string.exit_btn_confirm), Modifier.focusRequester(confirm).lockRowEdges(first = true), minWidth = 230.dp, height = 72.dp, onClick = { close(onConfirm) })
+                PillButton(stringResource(R.string.exit_btn_stay), Modifier.lockRowEdges(last = true), minWidth = 230.dp, height = 72.dp, onClick = { close(onDismiss) })
             }
         }
     }
-    LaunchedEffect(Unit) { delay(60); runCatching { confirm.requestFocus() } }
 }
 
 @Composable
 private fun PermissionDialog(direct: Boolean, onGo: () -> Unit, onContinue: (() -> Unit)? = null, onDismiss: () -> Unit) {
-    val go = remember { FocusRequester() }
-    DialogPanel(onDismiss) {
+    DialogPanel(onDismiss) { go, close ->
         Column(Modifier.width(780.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Txt(stringResource(R.string.perm_dialog_title), ts(38, 600))
             Txt(
@@ -1064,17 +1177,16 @@ private fun PermissionDialog(direct: Boolean, onGo: () -> Unit, onContinue: (() 
             )
             Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                 if (onContinue != null) {
-                    PillButton(stringResource(R.string.perm_btn_continue), Modifier.focusRequester(go), minWidth = 220.dp, height = 72.dp, onClick = onContinue)
-                    PillButton(stringResource(R.string.perm_btn_settings), minWidth = 200.dp, height = 72.dp, onClick = onGo)
-                    PillButton(stringResource(R.string.action_cancel), minWidth = 160.dp, height = 72.dp, onClick = onDismiss)
+                    PillButton(stringResource(R.string.perm_btn_continue), Modifier.focusRequester(go).lockRowEdges(first = true), minWidth = 220.dp, height = 72.dp, onClick = { close(onContinue) })
+                    PillButton(stringResource(R.string.perm_btn_settings), minWidth = 200.dp, height = 72.dp, onClick = { close(onGo) })
+                    PillButton(stringResource(R.string.action_cancel), Modifier.lockRowEdges(last = true), minWidth = 160.dp, height = 72.dp, onClick = { close(onDismiss) })
                 } else {
-                    PillButton(stringResource(R.string.perm_btn_settings), Modifier.focusRequester(go), minWidth = 240.dp, height = 72.dp, onClick = onGo)
-                    PillButton(stringResource(R.string.action_maybe_later), minWidth = 240.dp, height = 72.dp, onClick = onDismiss)
+                    PillButton(stringResource(R.string.perm_btn_settings), Modifier.focusRequester(go).lockRowEdges(first = true), minWidth = 240.dp, height = 72.dp, onClick = { close(onGo) })
+                    PillButton(stringResource(R.string.action_maybe_later), Modifier.lockRowEdges(last = true), minWidth = 240.dp, height = 72.dp, onClick = { close(onDismiss) })
                 }
             }
         }
     }
-    LaunchedEffect(Unit) { delay(60); runCatching { go.requestFocus() } }
 }
 
 /**
@@ -1088,13 +1200,12 @@ fun Modifier.returnFocus(key: String): Modifier {
     val nav = LocalNav.current
     val entry = LocalEntryFocus.current
     val req = remember { FocusRequester() }
-    val isReturn = nav.returnFocus == key
+    val isReturn = LocalPageActive.current && nav.returnFocus == key
     // Only the one tile we came back to starts an effect; every other tile on the page stays effect-free.
     if (isReturn) {
         LaunchedEffect(key) {
             delay(30)
-            runCatching { req.requestFocus() }
-            nav.returnFocus = null
+            if (req.tryFocus()) nav.returnFocus = null
         }
     }
     return (if (isReturn) this.focusRequester(entry) else this).focusRequester(req)

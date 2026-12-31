@@ -15,6 +15,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,25 +28,40 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.TextUnitType
@@ -61,16 +77,53 @@ import com.xingxuan.tv.data.formatSize
 import com.xingxuan.tv.data.formatSpeed
 import com.xingxuan.tv.data.formatStars
 import com.xingxuan.tv.install.InstallState
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 
 private fun lh(v: Int) = TextUnit(v.toFloat(), TextUnitType.Sp)
+
+/** Lazy items may be absent, precomposed or already detached when a remote key arrives. */
+private class DetailTarget {
+    private val requester = FocusRequester()
+    private var coordinates: LayoutCoordinates? = null
+    val placed get() = coordinates?.takeIf { it.isAttached && it.size.width > 0 && it.size.height > 0 }
+    val modifier = Modifier.focusRequester(requester).onPlaced { coordinates = it }
+
+    fun focus() = placed?.boundsInRoot()?.isEmpty == false && requester.tryFocus()
+
+    fun action(previous: DetailTarget?, next: DetailTarget?) = modifier
+        .focusProperties {
+            up = FocusRequester.Cancel
+            down = FocusRequester.Cancel
+            if (previous == null) left = FocusRequester.Cancel
+            if (next == null) right = FocusRequester.Cancel
+        }
+        .onPreviewKeyEvent { e ->
+            if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+            when (e.key) {
+                Key.DirectionLeft -> previous?.focus()
+                Key.DirectionRight -> next?.focus()
+                else -> return@onPreviewKeyEvent false
+            }
+            // At either end the unchanged owner gets the host's normal edge bounce.
+            true
+        }
+}
 
 @Composable
 fun DetailScreen(app: AppEntry, catalog: Catalog, states: Map<String, InstallState>) {
     val nav = LocalNav.current
     val state = states[app.id]
     val list = rememberLazyListState()
-    val getFocus = remember { FocusRequester() }
+    val get = remember { DetailTarget() }
+    val uninstall = remember { DetailTarget() }.takeIf { state is InstallState.Installed }
+    val repo = remember { DetailTarget() }.takeIf { app.isGitHub && app.repoUrl.isNotBlank() }
+    val more = remember { DetailTarget() }.takeIf { app.description.isNotBlank() || app.repoDescription.isNotBlank() }
+    val previews = rememberLazyListState()
+    val hasShots = app.screenshots.isNotEmpty()
+    // "Full notes" remains available even when the release has no notes.
+    val below = remember(hasShots) { DetailTarget() }
     var textDialog by remember { mutableStateOf<Pair<String, String>?>(null) }
     val hero = remember(app, catalog) { detailHero(catalog, app) }
     val ambient = remember(app) { detailAmbient(app) }
@@ -85,13 +138,52 @@ fun DetailScreen(app: AppEntry, catalog: Catalog, states: Map<String, InstallSta
             ).take(8)
     }
 
-    LaunchedEffect(app.id) { delay(80); runCatching { getFocus.requestFocus() } }
-
     Box(Modifier.fillMaxSize()) {
         val density = androidx.compose.ui.platform.LocalDensity.current
         val keep = remember(density) { with(density) { KeepVisibleBringIntoView(110.dp.toPx(), 150.dp.toPx()) } }
         PageColumn(list, top = 0, spec = keep) {
             item("header") {
+                val scope = rememberCoroutineScope()
+                val frame = LocalFocusFrame.current
+                val bounce = LocalEdgeBounce.current
+                var pending by remember { mutableStateOf<Job?>(null) }
+                val active = LocalPageActive.current
+                DisposableEffect(active, below) { onDispose { pending?.cancel() } }
+                fun down() {
+                    if (!active || list.layoutInfo.totalItemsCount <= 1) return
+                    if (pending?.isActive == true) { bounce?.suppress(); return }
+                    val source = frame?.focused ?: return
+                    val section = if (hasShots) "shots" else "about"
+                    fun stillHere() = frame.focused === source && frame.dialogs == 0
+                    fun inList() = list.layoutInfo.visibleItemsInfo.any { it.key == section }
+                    if ((!hasShots || !previews.canScrollBackward) && inList() && below.focus()) return
+                    bounce?.suppress()
+                    pending = scope.launch {
+                        try {
+                            // Scroll only if the next item or its control is outside the viewport.
+                            if (!inList()) {
+                                val header = list.layoutInfo.visibleItemsInfo.firstOrNull { it.key == "header" } ?: return@launch
+                                val delta = header.offset + header.size - list.layoutInfo.viewportEndOffset
+                                list.animateScrollBy(delta.coerceAtLeast(0) + with(density) { 64.dp.toPx() }, tween(90))
+                                withFrameNanos { }
+                            }
+                            if (!stillHere() || !inList()) return@launch
+                            if (hasShots && previews.canScrollBackward) {
+                                previews.scrollToItem(0)
+                                withFrameNanos { }
+                            }
+                            if (!stillHere()) return@launch
+                            val target = below.placed ?: return@launch
+                            val distance = target.positionInRoot().y + target.size.height - (list.layoutInfo.viewportEndOffset - keep.bottomPx)
+                            if (distance > 0f) list.animateScrollBy(distance, tween(220, easing = FastOutSlowInEasing))
+                            withFrameNanos { }
+                            if (stillHere() && inList()) below.focus()
+                        } finally {
+                            // An unavailable target is a genuine edge. A reversal or disposal is not.
+                            if (isActive && stillHere()) bounce?.focused?.bump(scope, Offset(0f, 1f))
+                        }
+                    }
+                }
                 Box(Modifier.fillMaxWidth().height(1050.dp)) {
                     // Artwork band that scrolls with the page and fades into the light background.
                     Box(Modifier.fillMaxWidth().height(HERO_H.dp)) {
@@ -118,7 +210,13 @@ fun DetailScreen(app: AppEntry, catalog: Catalog, states: Map<String, InstallSta
                     // not on whichever button happens to be nearest; moves inside the row are unaffected.
                     Row(
                         Modifier.padding(start = 120.dp, end = 120.dp, top = 300.dp).fillMaxWidth()
-                            .focusProperties { onEnter = { runCatching { getFocus.requestFocus() } } }
+                            .onFocusChanged { if (!it.hasFocus) pending?.cancel() }
+                            .onPreviewKeyEvent { e ->
+                                if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                                if (e.key == Key.DirectionDown) { down(); true }
+                                else { pending?.cancel(); false }
+                            }
+                            .focusProperties { onEnter = { if (requestedFocusDirection == FocusDirection.Up) get.focus() } }
                             .focusGroup(),
                         horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom,
                     ) {
@@ -137,31 +235,32 @@ fun DetailScreen(app: AppEntry, catalog: Catalog, states: Map<String, InstallSta
                             }
                             Txt(metaLine, ts(28, 400, Palette.secondary), Modifier.padding(top = 10.dp), maxLines = 1)
                             Row(Modifier.padding(top = 36.dp), horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Box(Modifier.focusRequester(getFocus)) { GetButton(state) { nav.primary(app) } }
-                                if (state is InstallState.Installed) {
-                                    PillButton(stringResource(R.string.action_uninstall)) { nav.uninstall(app) }
+                                GetButton(state, get.action(null, uninstall ?: repo ?: more).focusRequester(LocalEntryFocus.current)) { nav.primary(app) }
+                                if (uninstall != null) {
+                                    PillButton(stringResource(R.string.action_uninstall), uninstall.action(get, repo ?: more)) { nav.uninstall(app) }
                                 }
-                                if (app.isGitHub && app.repoUrl.isNotBlank()) {
-                                    PillButton(stringResource(R.string.action_source_repo)) { nav.showQr(app.name, app.repoUrl) }
+                                if (repo != null) {
+                                    PillButton(stringResource(R.string.action_source_repo), repo.action(uninstall ?: get, more)) { nav.showQr(app.name, app.repoUrl) }
                                 }
                             }
                             DetailStatusRibbon(app, state, asset, Modifier.padding(top = 18.dp).height(34.dp))
                         }
                         Column(Modifier.width(600.dp).padding(bottom = 48.dp)) {
                             Txt(app.description, ts(27, 400, Palette.body, lineHeight = lh(43)), maxLines = 5)
-                            Box(Modifier.padding(top = 12.dp)) {
-                                PillButton(stringResource(R.string.action_more), height = 52.dp) { textDialog = app.name to (app.description + "\n\n" + app.repoDescription).trim() }
+                            if (more != null) Box(Modifier.padding(top = 12.dp)) {
+                                PillButton(stringResource(R.string.action_more), more.action(repo ?: get, null), height = 52.dp) { textDialog = app.name to (app.description + "\n\n" + app.repoDescription).trim() }
                             }
                         }
                     }
                     InfoStrip(app, asset, Modifier.align(Alignment.BottomStart))
                 }
             }
-            if (app.screenshots.isNotEmpty()) {
+            if (hasShots) {
                 item("shots") {
-                    Shelf(stringResource(R.string.detail_preview), topGap = 20.dp) {
-                        items(app.screenshots) { url ->
-                            LiftCard(Modifier.width(800.dp).height(450.dp), RoundedCornerShape(18.dp), focusedScale = 1.06f, onClick = {}) {
+                    Shelf(stringResource(R.string.detail_preview), topGap = 20.dp, state = previews, restoreFocus = false) {
+                        itemsIndexed(app.screenshots) { index, url ->
+                            val entry = if (index == 0) below.modifier else Modifier
+                            LiftCard(entry.width(800.dp).height(450.dp), RoundedCornerShape(18.dp), cornerRadius = 18.dp, focusedScale = 1.06f, onClick = {}) {
                                 AsyncImage(url, null, Modifier.fillMaxSize().background(Palette.placeholder), contentScale = ContentScale.Crop)
                             }
                         }
@@ -194,7 +293,7 @@ fun DetailScreen(app: AppEntry, catalog: Catalog, states: Map<String, InstallSta
                             }
                         }
                         Box(Modifier.padding(top = 18.dp)) {
-                            PillButton(stringResource(R.string.detail_full_notes), height = 52.dp) { textDialog = "${app.name} ${app.release.tag}" to notes.joinToString("\n") { "• $it" } }
+                            PillButton(stringResource(R.string.detail_full_notes), if (hasShots) Modifier else below.modifier, height = 52.dp) { textDialog = "${app.name} ${app.release.tag}" to notes.joinToString("\n") { "• $it" } }
                         }
                     }
                 }
@@ -212,15 +311,13 @@ fun DetailScreen(app: AppEntry, catalog: Catalog, states: Map<String, InstallSta
     }
 
     textDialog?.let { (title, body) ->
-        val ok = remember { FocusRequester() }
-        DialogPanel({ textDialog = null }) {
+        DialogPanel({ textDialog = null }) { ok, close ->
             Column(Modifier.width(1100.dp)) {
                 Txt(title, ts(38, 600))
                 Txt(body, ts(26, 400, Palette.body, lineHeight = lh(42)), Modifier.padding(top = 22.dp, bottom = 36.dp), maxLines = 16)
-                PillButton(stringResource(R.string.action_ok), Modifier.focusRequester(ok), minWidth = 220.dp, height = 72.dp) { textDialog = null }
+                PillButton(stringResource(R.string.action_ok), Modifier.focusRequester(ok), minWidth = 220.dp, height = 72.dp) { close { textDialog = null } }
             }
         }
-        LaunchedEffect(Unit) { delay(60); runCatching { ok.requestFocus() } }
     }
 }
 

@@ -89,6 +89,14 @@
     <string name="action_enable">Enable</string>
     <string name="action_disable">Disable</string>
 
+    <string name="time_today">Today</string>
+    <string name="time_yesterday">Yesterday</string>
+    <string name="time_days_ago">%1$dd ago</string>
+    <string name="time_month_ago">1mo ago</string>
+    <string name="time_months_ago">%1$dmo ago</string>
+    <string name="time_year_ago">1y ago</string>
+    <string name="time_years_ago">%1$dy ago</string>
+
     <string name="phase_connecting">Connecting</string>
     <string name="phase_downloading">Downloading</string>
     <string name="phase_verifying">Verifying</string>
@@ -257,10 +265,18 @@
     <string name="installed_summary_updates">%1$d installed · %2$d updates available</string>
     <string name="installed_can_update">Update to %1$s</string>
     <string name="settings_language_title">Language</string>
-    <string name="settings_language_desc">Follows your TV system language by default, or switch between Chinese and English here.</string>
+    <string name="settings_language_desc">Follows your TV system language by default, or pick a preferred UI language here.</string>
     <string name="lang_system">System Default</string>
     <string name="lang_zh">简体中文</string>
+    <string name="lang_zh_tw">繁體中文</string>
     <string name="lang_en">English</string>
+    <string name="lang_ja">日本語</string>
+    <string name="lang_ko">한국어</string>
+    <string name="lang_fr">Français</string>
+    <string name="lang_es">Español</string>
+    <string name="lang_de">Deutsch</string>
+    <string name="lang_pt">Português</string>
+    <string name="lang_ru">Русский</string>
     <string name="settings_analytics_title">Anonymous Analytics</string>
     <string name="settings_analytics_desc">Collects anonymous page views, download counts, install health, and crash logs to power rankings and improve picks. Uses random IDs only with no personal data; disabling stops all reporting immediately.</string>
     <string name="toast_analytics_on">Anonymous analytics enabled</string>
@@ -290,6 +306,18 @@
     <string name="toast_allow_unknown_in_settings">Please allow installing unknown apps in System Settings</string>
     <string name="qr_scan_github">Scan with your phone to view source repository</string>
     <string name="qr_scan_source">Scan with your phone to view app source page</string>
+
+    <!-- Submit an app -->
+    <string name="submit_app">Submit app</string>
+    <string name="submit_badge">Community</string>
+    <string name="submit_title">Scan to submit an app</string>
+    <string name="submit_subtitle">Missing a TV app? Scan with your phone to suggest it or submit it for listing.</string>
+    <string name="submit_step_scan">Scan with WeChat or your camera.</string>
+    <string name="submit_step_details">Enter the app name or an APK or GitHub link.</string>
+    <string name="submit_step_review">Apps are listed after a security check.</string>
+    <string name="submit_confirm">Got it</string>
+    <string name="submit_back_hint">Press Back to close</string>
+
     <string name="perm_dialog_title">Allow App Installs</string>
     <string name="perm_dialog_direct">Before installing apps, allow TVBee Store to install unknown apps. Enable the toggle and press Back to return.</string>
     <string name="perm_dialog_indirect">Before installing apps, make sure \"Install Unknown Apps\" is enabled in System Settings (Security). If already enabled, select \"Continue\".</string>

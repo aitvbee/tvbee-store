@@ -32,16 +32,36 @@ object Abi {
 
     fun incompatibleReason(entry: AppEntry): String? {
         val min = entry.minSdk
-        val en = AppLocale.isEnglish
+        val lang = AppLocale.activeLang
         if (min != null && min > Build.VERSION.SDK_INT) {
-            return if (en) "Requires Android ${sdkName(min)} or later" else "需要 Android ${sdkName(min)} 或更高版本"
+            val ver = sdkName(min)
+            return when (lang) {
+                AppLang.EN -> "Requires Android $ver or later"
+                AppLang.ZH_TW -> "需要 Android $ver 或更高版本"
+                AppLang.JA -> "Android $ver 以上が必要です"
+                AppLang.KO -> "Android $ver 이상이 필요합니다"
+                AppLang.FR -> "Android $ver ou ultérieur requis"
+                AppLang.ES -> "Requiere Android $ver o posterior"
+                AppLang.DE -> "Android $ver oder höher erforderlich"
+                AppLang.PT -> "Requer Android $ver ou superior"
+                AppLang.RU -> "Требуется Android $ver или новее"
+                AppLang.ZH_CN -> "需要 Android $ver 或更高版本"
+            }
         }
         if (pick(entry.release.assets) == null) {
             val needs = entry.release.assets.flatMap { it.abis.ifEmpty { fromFileName(it.name) } }.distinct()
-            return if (needs.all { it.contains("64") }) {
-                if (en) "Requires a 64-bit device" else "需要 64 位设备"
-            } else {
-                if (en) "Unsupported CPU architecture" else "这台设备的处理器不受支持"
+            val needs64 = needs.all { it.contains("64") }
+            return when (lang) {
+                AppLang.EN -> if (needs64) "Requires a 64-bit device" else "Unsupported CPU architecture"
+                AppLang.ZH_TW -> if (needs64) "需要 64 位元裝置" else "不支援此裝置的處理器架構"
+                AppLang.JA -> if (needs64) "64 ビット端末が必要です" else "この端末の CPU には非対応です"
+                AppLang.KO -> if (needs64) "64비트 기기가 필요합니다" else "지원하지 않는 프로세서입니다"
+                AppLang.FR -> if (needs64) "Appareil 64 bits requis" else "Architecture CPU non prise en charge"
+                AppLang.ES -> if (needs64) "Se requiere un dispositivo de 64 bits" else "Procesador no compatible"
+                AppLang.DE -> if (needs64) "64-Bit-Gerät erforderlich" else "CPU-Architektur nicht unterstützt"
+                AppLang.PT -> if (needs64) "Requer um dispositivo de 64 bits" else "Arquitetura de CPU incompatível"
+                AppLang.RU -> if (needs64) "Требуется 64-разрядное устройство" else "Архитектура процессора не поддерживается"
+                AppLang.ZH_CN -> if (needs64) "需要 64 位设备" else "这台设备的处理器不受支持"
             }
         }
         return null

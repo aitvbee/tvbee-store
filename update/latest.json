@@ -1,15 +1,15 @@
-{"sig":"MEUCIEW4fSaR8GjkrpRMY/gwsEFIc9RESDGeRYeO562uBgtIAiEAlAB6O67z4WdhS4NaX0x1qr9nbJAnPxuHTgaK7f9sZcU=",
- "tag": "v1.6.2",
- "name": "TVBee 商店 v1.6.2",
- "publishedAt": "2026-12-30T03:32:50Z",
- "url": "https://github.com/aitvbee/tvbee-store/releases/tag/v1.6.2",
- "body": "## TVBee 商店 v1.6.2\n\n- 支持中文 / 英文界面国际化（默认跟随系统语言，支持在「已安装与更新」底部设置区随时切换简体中文 / English）\n- 二级筛选 Tab（社区星选 / 影音 / 游戏 / 工具 / 家庭）增加焦点记忆：从下方列表按上键或从顶栏按下键优先回到已选中的二级分类\n- 新增退出应用确认弹窗（下载中会额外提醒）\n- 修复列表快速切换或滚动复用时部分应用图标偶发停留在渐变占位图的问题\n\n**SHA-256**: `05535e35856fbb25558a99168e5acaca5339740779faf371f86e264a7ab43c43`\n",
+{"sig":"MEQCIAGn0pfqR6oIT1CvtE7GMFkPTNRJHuUxztIHZrhbGRiGAiBSHxEcLeRlhVoVZbqa5uUgUd4hI9d0q1e+jBF3OwOJdw==",
+ "tag": "v1.7.0",
+ "name": "TVBee 商店 v1.7.0",
+ "publishedAt": "2026-12-31T09:13:07Z",
+ "url": "https://github.com/aitvbee/tvbee-store/releases/tag/v1.7.0",
+ "body": "## TVBee 商店 v1.7.0\n\n- 国际化扩展至 **10 种语言**：简体中文、繁體中文、English、日本語、한국어、Français、Español、Deutsch、Português、Русский（支持跟随系统与设置页随时切换）\n- 新增「**扫码提交应用**」功能：顶栏右上角新增入口，支持离线高清二维码扫码提交应用（`https://tvbee.net/store.html`）\n- 新增**全屏多形状飞行焦点框**（5dp 纯中空琥珀金描边 + 外侧柔影，自动适配圆角矩形 / 胶囊 / 正圆并同步滚动与边缘回弹，排行榜数字浮于框前）\n- 新增**全局焦点边缘回弹动效**与**页面 / Tab / 弹窗平滑过渡动画**\n- 深度优化 Android TV 60fps 渲染流畅度，修复快速连按失焦、横向标签栏首尾越界、顶栏聚焦溢出及详情页下键焦点流向问题\n\n**SHA-256**: `4bee8a2b2dad0172b2be8aedb0ec41862052c57989a4d1999e65c51c73d3adf4`\n",
  "assets": [
   {
-   "name": "tvbee-store-v1.6.2.apk",
-   "size": 6684059,
-   "sha256": "05535e35856fbb25558a99168e5acaca5339740779faf371f86e264a7ab43c43",
-   "url": "https://store.tvbee.net/update/tvbee-store-v1.6.2.apk"
+   "name": "tvbee-store-v1.7.0.apk",
+   "size": 6877805,
+   "sha256": "4bee8a2b2dad0172b2be8aedb0ec41862052c57989a4d1999e65c51c73d3adf4",
+   "url": "https://store.tvbee.net/update/tvbee-store-v1.7.0.apk"
   }
  ]
 }

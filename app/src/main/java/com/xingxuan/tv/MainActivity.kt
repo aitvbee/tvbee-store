@@ -34,8 +34,6 @@ class MainActivity : ComponentActivity() {
         }
         val showSplash = !restoring && app.openLink.value == null && !intent.getBooleanExtra("skipSplash", false)
         setContent { DesignScale { Root(app, initialSplash = showSplash) } }
-        // Compose paints its own full-screen background; drop the window's so each frame fills the screen once, not twice.
-        window.setBackgroundDrawable(null)
         // Our own update check first: it is one API call, and a due catalog refresh (two per app) can use up
         // GitHub's 60-an-hour unauthenticated limit on its own.
         // The published catalog (CDN, no API quota) loads alongside; the GitHub refresh runs on whichever list it brings.

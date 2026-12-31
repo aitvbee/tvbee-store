@@ -1,0 +1,348 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">TVBee Store</string>
+    <string name="brand_suffix">Store</string>
+    <string name="splash_slogan">Избранные приложения для большого экрана</string>
+
+    <!-- GenTV Home Default Grid (GHCP 1 · DEFAULT_GRID) -->
+    <string name="ghcp_default_title">Откройте для себя лучшие ТВ-приложения</string>
+    <string name="ghcp_lead_title">Домашний кинотеатр</string>
+    <string name="ghcp_lead_subtitle">12 избранных приложений</string>
+    <string name="ghcp_pick_charts_title">Топ приложений</string>
+    <string name="ghcp_pick_charts_subtitle">Самые популярные приложения для ТВ</string>
+    <string name="ghcp_pick_github_title">Выбор сообщества</string>
+    <string name="ghcp_pick_github_subtitle">ТВ-приложения с открытым кодом без рекламы</string>
+    <string name="ghcp_group_quick">Быстрый доступ</string>
+    <string name="ghcp_row_search_title">Поиск приложений</string>
+    <string name="ghcp_row_search_subtitle">Быстрый поиск с клавиатуры</string>
+    <string name="ghcp_row_installed_title">Установленные и обновления</string>
+    <string name="ghcp_row_installed_subtitle">Проверить обновления</string>
+    <string name="ghcp_row_noads_title">Видео без рекламы</string>
+    <string name="ghcp_row_noads_subtitle">Подборка для просмотра без перерывов</string>
+    <string name="ghcp_group_explore">Категории</string>
+    <string name="ghcp_row_video_title">Видео и мультимедиа</string>
+    <string name="ghcp_row_video_subtitle">Кино · Плееры</string>
+    <string name="ghcp_row_game_title">Игры и ретро</string>
+    <string name="ghcp_row_game_subtitle">Стриминг · Эмуляторы</string>
+    <string name="ghcp_row_tool_title">Утилиты и NAS</string>
+    <string name="ghcp_row_tool_subtitle">Трансляция · Передача файлов · NAS</string>
+
+    <!-- Tabs & Categories -->
+    <string name="tab_github">Сообщество</string>
+    <string name="tab_home">Главная</string>
+    <string name="tab_charts">Топ</string>
+    <string name="tab_video">Видео</string>
+    <string name="tab_games">Игры</string>
+    <string name="tab_tools">Утилиты</string>
+    <string name="tab_family">Семья</string>
+    <string name="tab_search">Поиск</string>
+
+    <string name="cat_github">Открытый код</string>
+    <string name="cat_video">Видео и кино</string>
+    <string name="cat_game">Игры и ретро</string>
+    <string name="cat_tool">Утилиты</string>
+    <string name="cat_family">Семья и быт</string>
+    <string name="cat_launcher">ТВ-лаунчеры</string>
+    <string name="cat_screensaver">Заставки</string>
+    <string name="cat_default">Приложения</string>
+
+    <!-- Sub-categories -->
+    <string name="sub_vod_main">Онлайн-кинотеатры</string>
+    <string name="sub_theater_player">Кино и плееры</string>
+    <string name="sub_music_ktv">Музыка и караоке</string>
+    <string name="sub_clean_client">Клиенты без рекламы</string>
+    <string name="sub_opera_sports">Опера, спорт и детские передачи</string>
+    <string name="sub_cloud_stream">Облачные игры и стриминг</string>
+    <string name="sub_emulator">Ретроэмуляторы</string>
+    <string name="sub_casual_board">Казуальные и настольные игры</string>
+    <string name="sub_action_rpg">Экшен и RPG</string>
+    <string name="sub_cast_transfer">Трансляция и передача файлов</string>
+    <string name="sub_cloud_nas">Облако и NAS</string>
+    <string name="sub_launcher_screen">Лаунчеры и заставки</string>
+    <string name="sub_system_net">Система и сеть</string>
+    <string name="sub_input_office">Браузеры, ввод и офис</string>
+    <string name="sub_commercial">Рекламные экраны</string>
+    <string name="sub_kids_early">Раннее развитие</string>
+    <string name="sub_k12_study">Школа и наука</string>
+    <string name="sub_fitness_dance">Фитнес и танцы</string>
+    <string name="sub_smart_home">Умный дом и фото</string>
+    <string name="sub_news_finance">Новости и финансы</string>
+
+    <!-- Common Actions & Badges -->
+    <string name="action_get">Скачать</string>
+    <string name="action_open">Открыть</string>
+    <string name="action_update">Обновить</string>
+    <string name="action_update_to">Обновить до %1$s</string>
+    <string name="action_retry">Повторить</string>
+    <string name="action_unsupported">Несовместимо</string>
+    <string name="action_cancel_download">Отменить загрузку</string>
+    <string name="action_view_details">Подробнее</string>
+    <string name="action_uninstall">Удалить</string>
+    <string name="action_source_repo">Исходный код</string>
+    <string name="action_ok">ОК</string>
+    <string name="action_cancel">Отмена</string>
+    <string name="action_later">Позже</string>
+    <string name="action_maybe_later">Не сейчас</string>
+    <string name="action_more">Ещё</string>
+    <string name="action_update_all">Обновить все</string>
+    <string name="action_update_now">Обновить сейчас</string>
+    <string name="action_enable">Включить</string>
+    <string name="action_disable">Отключить</string>
+
+    <string name="time_today">Сегодня</string>
+    <string name="time_yesterday">Вчера</string>
+    <string name="time_days_ago">%1$d дн. назад</string>
+    <string name="time_month_ago">Месяц назад</string>
+    <string name="time_months_ago">%1$d мес. назад</string>
+    <string name="time_year_ago">Год назад</string>
+    <string name="time_years_ago">%1$d г. назад</string>
+
+    <string name="phase_connecting">Подключение</string>
+    <string name="phase_downloading">Загрузка</string>
+    <string name="phase_verifying">Проверка</string>
+    <string name="phase_installing">Установка</string>
+
+    <string name="badge_opensource">Открытый код</string>
+    <string name="badge_opensource_noads">Без рекламы</string>
+    <string name="badge_commercial">Pro</string>
+    <string name="badge_installed">Установлено</string>
+    <string name="count_apps">Приложений — %1$d</string>
+    <string name="collection_count">Подборка · Приложений — %1$d</string>
+
+    <!-- Discover / Home -->
+    <string name="home_picks_title">Выбор редакции</string>
+    <string name="home_picks_subtitle">Лучшие приложения для видео, музыки, трансляций и семейного просмотра</string>
+    <string name="home_github_title">Выбор сообщества</string>
+    <string name="home_github_subtitle">ТВ-приложения с открытым кодом без рекламы · Нажмите влево, чтобы открыть всю подборку</string>
+    <string name="home_collections_title">Подборки</string>
+    <string name="home_collections_subtitle">Тематические подборки для вашего ТВ · Всего %1$d</string>
+    <string name="home_charts_title">Популярные рейтинги</string>
+    <string name="home_charts_subtitle">Общий рейтинг, лидеры категорий и звёзды GitHub · Все рейтинги в разделе «Топ»</string>
+    <string name="home_hot_title">Сейчас популярно</string>
+    <string name="home_hot_subtitle">Самые скачиваемые приложения для ТВ</string>
+    <string name="home_recent_title">Недавно обновлённые</string>
+    <string name="home_recent_subtitle">Свежие версии приложений из магазина</string>
+    <string name="home_all_categories">Все категории</string>
+    <string name="home_footer">ТВ-приложений — %1$d (с открытым кодом на GitHub — %2$d, от сообщества — %3$d) · APK с открытым кодом загружаются с быстрых зеркал с проверкой SHA-256</string>
+
+    <string name="chart_shortcut_overall">Общий топ</string>
+    <string name="chart_shortcut_video">Видео</string>
+    <string name="chart_shortcut_music">Музыка и караоке</string>
+    <string name="chart_shortcut_tool">Утилиты</string>
+    <string name="chart_shortcut_github">Звёзды GitHub</string>
+
+    <!-- GitHub Featured & Sub-category Tabs -->
+    <string name="gh_subtitle">Приложения для Android TV с открытым кодом и без рекламы (%1$d) · Быстрые зеркала и проверка SHA-256</string>
+    <string name="gh_filter_all">Все (%1$d)</string>
+    <string name="gh_filter_clean">Видео без рекламы</string>
+    <string name="gh_filter_theater">Домашний кинотеатр</string>
+    <string name="gh_filter_game">Стриминг и ретро</string>
+    <string name="gh_filter_tool">Утилиты для профи</string>
+    <string name="gh_filter_launcher">Лаунчеры</string>
+    <string name="gh_filter_stars">Топ по звёздам</string>
+    <string name="sub_filter_all">Все (%1$d)</string>
+
+    <!-- Charts -->
+    <string name="chart_overall_label">Общий топ</string>
+    <string name="chart_overall_title">Лучшие приложения для ТВ</string>
+    <string name="chart_overall_subtitle">Рейтинг по популярности и числу скачиваний на ТВ</string>
+    <string name="chart_video_label">Видео</string>
+    <string name="chart_video_title">Лучшие приложения для видео и кино</string>
+    <string name="chart_video_subtitle">Популярные стриминговые сервисы и медиаплееры</string>
+    <string name="chart_music_label">Музыка и караоке</string>
+    <string name="chart_music_title">Лучшие приложения для музыки и караоке</string>
+    <string name="chart_music_subtitle">Музыка в высоком качестве и домашнее караоке</string>
+    <string name="chart_game_label">Игры</string>
+    <string name="chart_game_title">Лучшие игры для ТВ</string>
+    <string name="chart_game_subtitle">Облачные игры, ретроэмуляторы и казуальные игры</string>
+    <string name="chart_tool_label">Утилиты</string>
+    <string name="chart_tool_title">Лучшие утилиты и приложения для NAS</string>
+    <string name="chart_tool_subtitle">Личное облако, трансляция, передача файлов и утилиты</string>
+    <string name="chart_github_label">Звёзды GitHub</string>
+    <string name="chart_github_title">Открытые проекты на GitHub</string>
+    <string name="chart_github_subtitle">Проекты для Android TV с наибольшим числом звёзд на GitHub</string>
+    <string name="chart_more_ranked">Далее в рейтинге</string>
+    <string name="chart_downloaded_caption">%1$s · Скачиваний — %2$s</string>
+
+    <!-- Detail Screen -->
+    <string name="detail_preview">Предпросмотр</string>
+    <string name="detail_about">О приложении</string>
+    <string name="detail_whats_new">Что нового</string>
+    <string name="detail_no_notes">Для этой версии нет описания изменений.</string>
+    <string name="detail_full_notes">Все изменения</string>
+    <string name="detail_similar">Вам также может понравиться</string>
+    <string name="detail_connecting">Устанавливается высокоскоростное соединение…</string>
+    <string name="detail_downloaded_bytes">Загружено %1$s</string>
+    <string name="detail_press_ok_cancel">Нажмите ОК для отмены</string>
+    <string name="detail_verifying">Проверяется целостность пакета…</string>
+    <string name="detail_install_hint">В системном установщике выберите «Установить» и нажмите ОК</string>
+    <string name="detail_installed_update">Установлена версия %1$s · Доступна %2$s</string>
+    <string name="detail_installed_ver">Установлена версия %1$s</string>
+    <string name="detail_mirror_source">Быстрое зеркало · Проверено по SHA-256</string>
+    <string name="detail_github_source">Из GitHub Releases</string>
+    <string name="detail_web_source">От сообщества</string>
+
+    <string name="info_downloads">Скачивания</string>
+    <string name="info_recent_7d">За 7 дней +%1$s</string>
+    <string name="info_total_downloads">За всё время</string>
+    <string name="info_github_stars">Звёзды GitHub</string>
+    <string name="info_opensource_stars">Открытый код</string>
+    <string name="info_version">Версия</string>
+    <string name="info_size">Размер</string>
+    <string name="info_device_unsupported">Несовместимо</string>
+    <string name="info_size_on_download">При загрузке</string>
+    <string name="info_category">Категория</string>
+    <string name="info_language">Язык</string>
+    <string name="info_lang_default">Китайский</string>
+    <string name="info_lang_note">Язык интерфейса</string>
+    <string name="info_compat">Поддержка ТВ</string>
+    <string name="info_compat_bigscreen">Для ТВ</string>
+    <string name="info_compat_tv">ТВ-версия</string>
+    <string name="info_compat_note">С пульта</string>
+    <string name="info_license">Лицензия</string>
+    <string name="info_license_undeclared">Не указана</string>
+    <string name="info_license_other">Другая</string>
+    <string name="info_license_see_repo">См. репозиторий</string>
+    <string name="info_license_oss">Открытая</string>
+
+    <string name="support_section">Поддержка</string>
+    <string name="support_gamepad_title">Геймпад</string>
+    <string name="support_gamepad_desc">Подключение по Bluetooth или USB</string>
+    <string name="support_remote_title">Пульт ТВ</string>
+    <string name="support_remote_desc">Управление стрелками и кнопкой ОК</string>
+    <string name="support_keyboard_title">Клавиатура и мышь</string>
+    <string name="support_keyboard_desc">Можно подключить клавиатуру и мышь</string>
+    <string name="support_voice_title">Голосовое управление</string>
+    <string name="support_voice_desc">Голосовой поиск с пульта ТВ</string>
+    <string name="support_no_tv_icon_title">Нет значка на ТВ</string>
+    <string name="support_no_tv_icon_desc">Запускайте из TVBee Store или через «Настройки» → «Приложения»</string>
+
+    <string name="info_grid_title">Сведения</string>
+    <string name="info_repo">Репозиторий</string>
+    <string name="info_package">Имя пакета</string>
+    <string name="info_package_auto">Определяется при установке</string>
+    <string name="info_forks_issues">Форки / задачи</string>
+    <string name="info_forks_issues_val">%1$s · Открыто задач — %2$d</string>
+    <string name="info_last_commit">Последний коммит</string>
+    <string name="info_apk">Файл пакета</string>
+    <string name="info_no_compatible_apk">Для этого устройства нет подходящего APK</string>
+    <string name="info_integrity">Проверка целостности</string>
+    <string name="info_integrity_sha256">После загрузки контрольная сумма SHA-256 проверяется автоматически.</string>
+    <string name="info_integrity_none">Контрольная сумма не указана</string>
+    <string name="info_channel">Канал выпуска</string>
+    <string name="info_channel_pre">Предварительная версия (доступна только бета)</string>
+    <string name="info_channel_stable">Стабильная версия</string>
+    <string name="info_dev_lang">Язык разработки</string>
+    <string name="info_min_sdk">Минимальная версия ОС</string>
+    <string name="info_source">Источник</string>
+    <string name="info_category_path">Категория</string>
+    <string name="info_updated_at">Дата обновления</string>
+    <string name="info_app_version">Версия приложения</string>
+    <string name="info_install_method">Способ установки</string>
+    <string name="info_install_method_val">Прямая загрузка и установка средствами системы</string>
+
+    <!-- Search Screen -->
+    <string name="search_placeholder">Введите буквы или инициалы для поиска</string>
+    <string name="search_trending_title">Популярные запросы</string>
+    <string name="search_trending_subtitle">Поиск по названию, английским ключевым словам или начальным буквам пиньиня</string>
+    <string name="search_results_title">Результаты поиска</string>
+    <string name="search_no_results">По запросу «%1$s» ничего не найдено</string>
+    <string name="search_results_count">«%1$s» · Приложений — %2$d</string>
+    <string name="key_space">Пробел</string>
+    <string name="key_clear">Сброс</string>
+    <string name="trend_iqiyi">iQIYI</string>
+    <string name="trend_tencent">Tencent</string>
+    <string name="trend_bilibili">Bilibili</string>
+    <string name="trend_nas">NAS / Облако</string>
+    <string name="trend_cast">Трансляция</string>
+    <string name="trend_kids">Детям</string>
+    <string name="trend_github">GitHub</string>
+
+    <!-- Installed & Settings -->
+    <string name="installed_title">Установленные приложения и обновления</string>
+    <string name="installed_empty">Через TVBee Store пока ничего не установлено</string>
+    <string name="installed_summary_all_latest">Установлено — %1$d · Все приложения обновлены</string>
+    <string name="installed_summary_updates">Установлено — %1$d · Доступно обновлений — %2$d</string>
+    <string name="installed_can_update">Обновить до %1$s</string>
+    <string name="settings_language_title">Язык интерфейса</string>
+    <string name="settings_language_desc">По умолчанию используется язык телевизора. Здесь можно выбрать другой язык интерфейса.</string>
+    <string name="lang_system">Как в системе</string>
+    <string name="lang_zh">简体中文</string>
+    <string name="lang_zh_tw">繁體中文</string>
+    <string name="lang_en">English</string>
+    <string name="lang_ja">日本語</string>
+    <string name="lang_ko">한국어</string>
+    <string name="lang_fr">Français</string>
+    <string name="lang_es">Español</string>
+    <string name="lang_de">Deutsch</string>
+    <string name="lang_pt">Português</string>
+    <string name="lang_ru">Русский</string>
+    <string name="settings_analytics_title">Анонимная статистика</string>
+    <string name="settings_analytics_desc">Для рейтингов и рекомендаций мы анонимно собираем данные о просмотрах страниц, загрузках, результатах установки и сбоях. Используются только случайные идентификаторы без личных данных. После отключения отправка данных сразу прекращается.</string>
+    <string name="toast_analytics_on">Анонимная статистика включена</string>
+    <string name="toast_analytics_off">Анонимная статистика отключена</string>
+    <string name="settings_footer_note">APK с открытым кодом загружаются с зеркал и проверяются по SHA-256. Удерживайте ОК на плитке приложения, чтобы открыть, обновить или удалить его.</string>
+    <string name="settings_version_latest">TVBee Store v%1$s · Установлена последняя версия</string>
+    <string name="settings_version">TVBee Store v%1$s</string>
+
+    <!-- Self Update Card & Dialog -->
+    <string name="self_update_card_title">Доступен TVBee Store %1$s</string>
+    <string name="self_update_card_hint">Сейчас v%1$s · После установки через систему выберите «Открыть», чтобы вернуться</string>
+    <string name="self_update_current_ver">Сейчас v%1$s</string>
+    <string name="self_update_connecting">Подключение к серверу…</string>
+    <string name="self_update_downloading_total">Загрузка %1$s из %2$s · Нажмите ещё раз для отмены</string>
+    <string name="self_update_downloading_bytes">Загрузка %1$s · Нажмите ещё раз для отмены</string>
+    <string name="self_update_verifying">Проверка пакета…</string>
+    <string name="self_update_installing">Открывается системный установщик…</string>
+    <string name="update_dialog_title">TVBee Store %1$s</string>
+    <string name="update_dialog_new_version">Новая версия</string>
+    <string name="update_btn_downloading_indet">Загрузка… · ОК для отмены</string>
+    <string name="update_btn_downloading_pct">Загрузка %1$d%% · ОК для отмены</string>
+    <string name="update_btn_verifying">Проверка…</string>
+    <string name="update_btn_installing">Установка…</string>
+
+    <!-- Dialogs & Toasts -->
+    <string name="toast_cannot_open">Не удаётся открыть на этом устройстве</string>
+    <string name="toast_allow_unknown_in_settings">Разрешите установку приложений из неизвестных источников в настройках системы.</string>
+    <string name="qr_scan_github">Отсканируйте код телефоном, чтобы открыть репозиторий</string>
+    <string name="qr_scan_source">Отсканируйте код телефоном, чтобы открыть страницу приложения</string>
+
+    <!-- Submit an app -->
+    <string name="submit_app">Подать заявку</string>
+    <string name="submit_badge">Сообщество</string>
+    <string name="submit_title">Заявка по QR-коду</string>
+    <string name="submit_subtitle">Не нашли приложение для ТВ? Предложите его для публикации с телефона.</string>
+    <string name="submit_step_scan">Отсканируйте код камерой или в WeChat.</string>
+    <string name="submit_step_details">Введите название или ссылку (APK, GitHub).</string>
+    <string name="submit_step_review">Публикация после проверки безопасности.</string>
+    <string name="submit_confirm">Понятно</string>
+    <string name="submit_back_hint">«Назад» — закрыть</string>
+
+    <string name="perm_dialog_title">Разрешение на установку</string>
+    <string name="perm_dialog_direct">Разрешите TVBee Store устанавливать приложения из неизвестных источников. Включите переключатель и нажмите «Назад».</string>
+    <string name="perm_dialog_indirect">В настройках системы откройте раздел «Безопасность» и разрешите установку из неизвестных источников. Если разрешение уже выдано, выберите «Продолжить».</string>
+    <string name="perm_btn_continue">Продолжить</string>
+    <string name="perm_btn_settings">Настройки</string>
+    <string name="exit_dialog_title">Выход из TVBee Store</string>
+    <string name="exit_dialog_message">Выйти из приложения?</string>
+    <string name="exit_dialog_message_downloading">Идёт загрузка. При выходе она прервётся.</string>
+    <string name="exit_btn_confirm">Выйти</string>
+    <string name="exit_btn_stay">Остаться</string>
+
+    <!-- Install Manager Messages -->
+    <string name="install_unsupported_device">Устройство не поддерживается</string>
+    <string name="install_failed">Не удалось установить приложение</string>
+    <string name="install_server_unreachable">Сервер загрузки недоступен. Проверьте подключение к сети и повторите попытку.</string>
+    <string name="install_sha256_mismatch">Проверка не пройдена. Контрольная сумма SHA-256 файла APK не совпадает.</string>
+    <string name="install_save_failed">Не удалось сохранить APK</string>
+    <string name="install_download_incomplete">Загрузка не завершена</string>
+    <string name="install_apk_corrupt">Файл APK повреждён</string>
+    <string name="install_downgrade_blocked">Уже установлена более новая версия (%1$s)</string>
+    <string name="install_sig_conflict_local">Подпись отличается от подписи установленной версии. Сначала удалите старую версию.</string>
+    <string name="install_system_unavailable">Системный установщик недоступен</string>
+    <string name="install_confirm_unavailable">Не удалось открыть окно подтверждения установки. Повторите попытку.</string>
+    <string name="install_success_toast">%1$s — установка завершена</string>
+    <string name="install_sig_conflict">Подпись не совпадает с подписью установленного приложения. Сначала удалите старую версию.</string>
+    <string name="install_incompatible_version">Эта версия несовместима с устройством</string>
+    <string name="install_no_storage">Недостаточно места на устройстве</string>
+</resources>

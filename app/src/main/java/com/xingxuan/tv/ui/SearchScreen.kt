@@ -148,7 +148,7 @@ fun SearchScreen(catalog: Catalog, states: Map<String, InstallState>, list: Lazy
                         Modifier.fillMaxWidth().padding(horizontal = 120.dp).padding(top = 30.dp),
                         horizontalArrangement = Arrangement.spacedBy(18.dp),
                     ) {
-                        listOf(
+                        val trends = listOf(
                             stringResource(R.string.trend_iqiyi) to "qyg",
                             stringResource(R.string.trend_tencent) to "txsp",
                             stringResource(R.string.trend_bilibili) to "bilibili",
@@ -157,7 +157,10 @@ fun SearchScreen(catalog: Catalog, states: Map<String, InstallState>, list: Lazy
                             stringResource(R.string.trend_cast) to "tp",
                             stringResource(R.string.trend_kids) to "sz",
                             stringResource(R.string.trend_github) to "github",
-                        ).forEach { (label, query) -> PillButton(label, height = 58.dp) { q = query } }
+                        )
+                        trends.forEachIndexed { index, (label, query) ->
+                            PillButton(label, Modifier.lockRowEdges(index == 0, index == trends.lastIndex), height = 58.dp) { q = query }
+                        }
                     }
                 }
             } else {
@@ -205,11 +208,10 @@ private fun LinearKeyboard(onKey: (Char) -> Unit, onDelete: () -> Unit, onClear:
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
     ) {
         val entry = LocalEntryFocus.current
-        ('a'..'z').forEach { c -> Key(c.toString(), modifier = if (c == 'a') Modifier.focusRequester(entry) else Modifier) { onKey(c) } }
-        ('0'..'9').take(0).forEach { _ -> }
+        ('a'..'z').forEach { c -> Key(c.toString(), modifier = if (c == 'a') Modifier.focusRequester(entry).lockRowEdges(first = true) else Modifier) { onKey(c) } }
         Key(stringResource(R.string.key_space), wide = true) { onKey(' ') }
         Key("⌫", wide = true, onClick = onDelete)
-        Key(stringResource(R.string.key_clear), wide = true, onClick = onClear)
+        Key(stringResource(R.string.key_clear), wide = true, modifier = Modifier.lockRowEdges(last = true), onClick = onClear)
     }
 }
 
@@ -217,21 +219,27 @@ private fun LinearKeyboard(onKey: (Char) -> Unit, onDelete: () -> Unit, onClear:
 private fun Key(label: String, wide: Boolean = false, modifier: Modifier = Modifier, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     val p = animateFloatAsState(if (focused) 1f else 0f, tween(200, easing = TvEase), label = "k")
+    val bounce = rememberEdgeBounce(travel = 7.dp)
     Box(
         modifier
             .zIndex(if (focused) 1f else 0f)
             .graphicsLayer {
                 val s = 1f + 0.28f * p.value
                 scaleX = s; scaleY = s
+                translationX = bounce.offset.x
+                translationY = bounce.offset.y
                 shadowElevation = 14.dp.toPx() * p.value
                 shape = RoundedCornerShape(16.dp); clip = true
             }
             .background(if (focused) Color.White else Color.Transparent)
-            .tvClickable(onFocus = { focused = it }, onClick = onClick)
-            .width(if (wide) 96.dp else 56.dp)
+            .tvClickable(
+                onFocus = { focused = it }, edgeBounce = bounce,
+                frameShape = FocusFrameShape.RoundedRect(16.dp), onClick = onClick,
+            )
+            .width(if (wide) 112.dp else 56.dp)
             .height(72.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Txt(label, ts(if (wide) 24 else 34, 500, if (focused) Color.Black else Palette.secondary))
+        Txt(label, ts(if (wide) 24 else 34, 500, if (focused) Color.Black else Palette.secondary), maxLines = 1)
     }
 }

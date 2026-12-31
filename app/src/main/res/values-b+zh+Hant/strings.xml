@@ -1,0 +1,348 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">TVBee市場</string>
+    <string name="brand_suffix">市場</string>
+    <string name="splash_slogan">精選好應用，大屏更好玩</string>
+
+    <!-- GenTV 桌面預設宮格文案（GHCP 1 · DEFAULT_GRID） -->
+    <string name="ghcp_default_title">探索大屏好應用</string>
+    <string name="ghcp_lead_title">自建家庭影院</string>
+    <string name="ghcp_lead_subtitle">精選專題 · 12 款應用</string>
+    <string name="ghcp_pick_charts_title">全站裝機熱榜</string>
+    <string name="ghcp_pick_charts_subtitle">人氣與口碑排行</string>
+    <string name="ghcp_pick_github_title">社群星選</string>
+    <string name="ghcp_pick_github_subtitle">開源無廣告大屏精選</string>
+    <string name="ghcp_group_quick">快捷直達</string>
+    <string name="ghcp_row_search_title">搜尋應用</string>
+    <string name="ghcp_row_search_subtitle">拼音首字母速搜</string>
+    <string name="ghcp_row_installed_title">已安裝與更新</string>
+    <string name="ghcp_row_installed_subtitle">檢查應用升級</string>
+    <string name="ghcp_row_noads_title">告別片頭廣告</string>
+    <string name="ghcp_row_noads_subtitle">清爽觀影合集</string>
+    <string name="ghcp_group_explore">分類探索</string>
+    <string name="ghcp_row_video_title">影音播放</string>
+    <string name="ghcp_row_video_subtitle">影院 · 播放器</string>
+    <string name="ghcp_row_game_title">遊戲模擬</string>
+    <string name="ghcp_row_game_subtitle">串流 · 模擬器</string>
+    <string name="ghcp_row_tool_title">效率工具</string>
+    <string name="ghcp_row_tool_subtitle">快傳 · NAS</string>
+
+    <!-- Tabs & Categories -->
+    <string name="tab_github">社群星選</string>
+    <string name="tab_home">首頁</string>
+    <string name="tab_charts">排行</string>
+    <string name="tab_video">影音</string>
+    <string name="tab_games">遊戲</string>
+    <string name="tab_tools">工具</string>
+    <string name="tab_family">家庭</string>
+    <string name="tab_search">搜尋</string>
+
+    <string name="cat_github">社群星選</string>
+    <string name="cat_video">影音播放</string>
+    <string name="cat_game">遊戲模擬</string>
+    <string name="cat_tool">實用工具</string>
+    <string name="cat_family">家庭生活</string>
+    <string name="cat_launcher">電視桌面</string>
+    <string name="cat_screensaver">螢幕保護</string>
+    <string name="cat_default">應用</string>
+
+    <!-- Sub-categories -->
+    <string name="sub_vod_main">主流影視</string>
+    <string name="sub_theater_player">影院與播放器</string>
+    <string name="sub_music_ktv">音樂與 K 歌</string>
+    <string name="sub_clean_client">清爽與聚合</string>
+    <string name="sub_opera_sports">戲曲 · 體育 · 少兒</string>
+    <string name="sub_cloud_stream">雲遊戲與串流</string>
+    <string name="sub_emulator">復古模擬器</string>
+    <string name="sub_casual_board">休閒益智與棋牌</string>
+    <string name="sub_action_rpg">動作冒險與網遊</string>
+    <string name="sub_cast_transfer">投屏與快傳</string>
+    <string name="sub_cloud_nas">網盤與私有雲</string>
+    <string name="sub_launcher_screen">桌面與屏保</string>
+    <string name="sub_system_net">系統管理與網路</string>
+    <string name="sub_input_office">瀏覽 · 輸入 · 辦公</string>
+    <string name="sub_commercial">商用與行業大屏</string>
+    <string name="sub_kids_early">幼兒啟蒙</string>
+    <string name="sub_k12_study">中小學與科普</string>
+    <string name="sub_fitness_dance">健身與廣場舞</string>
+    <string name="sub_smart_home">安防 · 相簿 · 居家</string>
+    <string name="sub_news_finance">新聞與財經</string>
+
+    <!-- Common Actions & Badges -->
+    <string name="action_get">取得</string>
+    <string name="action_open">開啟</string>
+    <string name="action_update">更新</string>
+    <string name="action_update_to">更新至 %1$s</string>
+    <string name="action_retry">重試</string>
+    <string name="action_unsupported">不支援</string>
+    <string name="action_cancel_download">取消下載</string>
+    <string name="action_view_details">檢視詳情</string>
+    <string name="action_uninstall">解除安裝</string>
+    <string name="action_source_repo">原始碼倉庫</string>
+    <string name="action_ok">好</string>
+    <string name="action_cancel">取消</string>
+    <string name="action_later">稍後</string>
+    <string name="action_maybe_later">以後再說</string>
+    <string name="action_more">更多</string>
+    <string name="action_update_all">全部更新</string>
+    <string name="action_update_now">立即更新</string>
+    <string name="action_enable">開啟</string>
+    <string name="action_disable">關閉</string>
+
+    <string name="time_today">今天</string>
+    <string name="time_yesterday">昨天</string>
+    <string name="time_days_ago">%1$d 天前</string>
+    <string name="time_month_ago">1 個月前</string>
+    <string name="time_months_ago">%1$d 個月前</string>
+    <string name="time_year_ago">1 年前</string>
+    <string name="time_years_ago">%1$d 年前</string>
+
+    <string name="phase_connecting">連線中</string>
+    <string name="phase_downloading">下載中</string>
+    <string name="phase_verifying">安全校驗中</string>
+    <string name="phase_installing">安裝中</string>
+
+    <string name="badge_opensource">開源</string>
+    <string name="badge_opensource_noads">開源無廣</string>
+    <string name="badge_commercial">商用</string>
+    <string name="badge_installed">已安裝</string>
+    <string name="count_apps">%1$d 款</string>
+    <string name="collection_count">專題 · %1$d 款</string>
+
+    <!-- Discover / Home -->
+    <string name="home_picks_title">編輯精選</string>
+    <string name="home_picks_subtitle">大屏裝機嚴選 · 熱門影音、音樂、投屏與家庭好應用</string>
+    <string name="home_github_title">社群星選</string>
+    <string name="home_github_subtitle">開源無廣告的大屏極客神器 · 按左鍵進入完整專區</string>
+    <string name="home_collections_title">專題合集</string>
+    <string name="home_collections_subtitle">%1$d 個場景打包，一次裝齊</string>
+    <string name="home_charts_title">榜單直達</string>
+    <string name="home_charts_subtitle">熱播總榜、細分人氣榜與 GitHub 開源星標 · 右滑頂欄進入完整「排行」</string>
+    <string name="home_hot_title">全站熱門</string>
+    <string name="home_hot_subtitle">大屏裝機熱度排行</string>
+    <string name="home_recent_title">最近更新</string>
+    <string name="home_recent_subtitle">全站應用持續同步更新</string>
+    <string name="home_all_categories">全部類別</string>
+    <string name="home_footer">共收錄 %1$d 款電視應用（含 %2$d 款 GitHub 開源精選與 %3$d 款網路收集應用）· 開源安裝包由高速鏡像分發並自動校驗 SHA-256</string>
+
+    <string name="chart_shortcut_overall">熱播總榜</string>
+    <string name="chart_shortcut_video">影音熱榜</string>
+    <string name="chart_shortcut_music">音樂 K 歌榜</string>
+    <string name="chart_shortcut_tool">效率工具榜</string>
+    <string name="chart_shortcut_github">GitHub 星標榜</string>
+
+    <!-- GitHub Featured & Sub-category Tabs -->
+    <string name="gh_subtitle">精選 %1$d 款開源無廣告 Android TV 應用 · 高速鏡像分發與 SHA-256 校驗</string>
+    <string name="gh_filter_all">全部開源 (%1$d)</string>
+    <string name="gh_filter_clean">無廣影音</string>
+    <string name="gh_filter_theater">家庭影院</string>
+    <string name="gh_filter_game">串流與模擬</string>
+    <string name="gh_filter_tool">極客工具</string>
+    <string name="gh_filter_launcher">桌面與屏保</string>
+    <string name="gh_filter_stars">Star 排行</string>
+    <string name="sub_filter_all">全部精選 (%1$d)</string>
+
+    <!-- Charts -->
+    <string name="chart_overall_label">熱播總榜</string>
+    <string name="chart_overall_title">全站裝機熱榜</string>
+    <string name="chart_overall_subtitle">綜合大屏人氣與口碑排序</string>
+    <string name="chart_video_label">影音榜</string>
+    <string name="chart_video_title">客廳影音熱榜</string>
+    <string name="chart_video_subtitle">正版劇綜與大屏影院人氣排行</string>
+    <string name="chart_music_label">音樂 K 歌</string>
+    <string name="chart_music_title">客廳音樂與 K 歌榜</string>
+    <string name="chart_music_subtitle">無損曲庫與家庭 KTV 熱門排行</string>
+    <string name="chart_game_label">遊戲榜</string>
+    <string name="chart_game_title">大屏遊戲人氣榜</string>
+    <string name="chart_game_subtitle">雲遊戲、體感與休閒棋牌排行</string>
+    <string name="chart_tool_label">效率工具</string>
+    <string name="chart_tool_title">裝機效率與 NAS 榜</string>
+    <string name="chart_tool_subtitle">私有雲、網盤、投屏與工具排行</string>
+    <string name="chart_github_label">GitHub 星標</string>
+    <string name="chart_github_title">GitHub 開源星標榜</string>
+    <string name="chart_github_subtitle">開源大屏應用 Star 榮譽排行</string>
+    <string name="chart_more_ranked">更多上榜</string>
+    <string name="chart_downloaded_caption">%1$s · 已下載 %2$s</string>
+
+    <!-- Detail Screen -->
+    <string name="detail_preview">預覽</string>
+    <string name="detail_about">簡介</string>
+    <string name="detail_whats_new">新功能</string>
+    <string name="detail_no_notes">這個版本沒有附帶更新說明。</string>
+    <string name="detail_full_notes">完整更新說明</string>
+    <string name="detail_similar">你可能也喜歡</string>
+    <string name="detail_connecting">正在建立高速連線…</string>
+    <string name="detail_downloaded_bytes">已下載 %1$s</string>
+    <string name="detail_press_ok_cancel">按 OK 取消</string>
+    <string name="detail_verifying">正在進行安裝包完整性校驗…</string>
+    <string name="detail_install_hint">在系統安裝介面按 ↓ 再按 → 選中「安裝」，然後按 OK</string>
+    <string name="detail_installed_update">已安裝 %1$s · 新版本 %2$s</string>
+    <string name="detail_installed_ver">已安裝 %1$s</string>
+    <string name="detail_mirror_source">高速鏡像 · SHA-256 校驗</string>
+    <string name="detail_github_source">來自 GitHub Releases</string>
+    <string name="detail_web_source">來源網路收集</string>
+
+    <string name="info_downloads">下載次數</string>
+    <string name="info_recent_7d">近 7 日 +%1$s</string>
+    <string name="info_total_downloads">全站累計</string>
+    <string name="info_github_stars">GitHub Star</string>
+    <string name="info_opensource_stars">開源星標</string>
+    <string name="info_version">版本</string>
+    <string name="info_size">大小</string>
+    <string name="info_device_unsupported">不支援此裝置</string>
+    <string name="info_size_on_download">下載時取得</string>
+    <string name="info_category">分類</string>
+    <string name="info_language">語言</string>
+    <string name="info_lang_default">中文</string>
+    <string name="info_lang_note">介面語言</string>
+    <string name="info_compat">適配</string>
+    <string name="info_compat_bigscreen">大屏可用</string>
+    <string name="info_compat_tv">TV 專版</string>
+    <string name="info_compat_note">遙控器操作</string>
+    <string name="info_license">授權條款</string>
+    <string name="info_license_undeclared">未聲明</string>
+    <string name="info_license_other">其他</string>
+    <string name="info_license_see_repo">見倉庫說明</string>
+    <string name="info_license_oss">開源授權</string>
+
+    <string name="support_section">支援</string>
+    <string name="support_gamepad_title">遊戲手把</string>
+    <string name="support_gamepad_desc">藍牙或 USB 手把</string>
+    <string name="support_remote_title">電視遙控器</string>
+    <string name="support_remote_desc">方向鍵與 OK 鍵即可操作</string>
+    <string name="support_keyboard_title">鍵盤與滑鼠</string>
+    <string name="support_keyboard_desc">支援外接鍵盤與滑鼠使用</string>
+    <string name="support_voice_title">語音</string>
+    <string name="support_voice_desc">支援遙控器語音搜尋</string>
+    <string name="support_no_tv_icon_title">無電視桌面圖示</string>
+    <string name="support_no_tv_icon_desc">從 TVBee市場 開啟，或在設定-應用程式中找到它</string>
+
+    <string name="info_grid_title">資訊</string>
+    <string name="info_repo">倉庫</string>
+    <string name="info_package">套件名稱</string>
+    <string name="info_package_auto">安裝時自動辨識</string>
+    <string name="info_forks_issues">Forks / Issues</string>
+    <string name="info_forks_issues_val">%1$s · %2$d 個未關閉</string>
+    <string name="info_last_commit">最近提交</string>
+    <string name="info_apk">安裝包</string>
+    <string name="info_no_compatible_apk">沒有適合此裝置的安裝包</string>
+    <string name="info_integrity">完整性校驗</string>
+    <string name="info_integrity_sha256">提供 SHA-256 校驗值，下載後自動逐位元組校驗</string>
+    <string name="info_integrity_none">暫未提供校驗值</string>
+    <string name="info_channel">發佈管道</string>
+    <string name="info_channel_pre">測試版（專案僅發佈預覽版本）</string>
+    <string name="info_channel_stable">正式版</string>
+    <string name="info_dev_lang">開發語言</string>
+    <string name="info_min_sdk">最低系統</string>
+    <string name="info_source">內容來源</string>
+    <string name="info_category_path">分類歸屬</string>
+    <string name="info_updated_at">更新時間</string>
+    <string name="info_app_version">應用版本</string>
+    <string name="info_install_method">安裝方式</string>
+    <string name="info_install_method_val">直接下載並呼叫系統安裝程式</string>
+
+    <!-- Search Screen -->
+    <string name="search_placeholder">輸入拼音首字母或英文搜尋全站應用</string>
+    <string name="search_trending_title">大家在搜</string>
+    <string name="search_trending_subtitle">支援拼音首字母，如 qyg 搜奇異果 · txsp 搜騰訊視頻</string>
+    <string name="search_results_title">搜尋結果</string>
+    <string name="search_no_results">找不到「%1$s」</string>
+    <string name="search_results_count">「%1$s」 · %2$d 個應用</string>
+    <string name="key_space">空白</string>
+    <string name="key_clear">清除</string>
+    <string name="trend_iqiyi">奇異果</string>
+    <string name="trend_tencent">騰訊視頻</string>
+    <string name="trend_bilibili">嗶哩嗶哩</string>
+    <string name="trend_nas">NAS/網盤</string>
+    <string name="trend_cast">投屏</string>
+    <string name="trend_kids">啟蒙</string>
+    <string name="trend_github">GitHub開源</string>
+
+    <!-- Installed & Settings -->
+    <string name="installed_title">已安裝與更新</string>
+    <string name="installed_empty">尚未透過 TVBee市場 安裝任何應用</string>
+    <string name="installed_summary_all_latest">%1$d 款已安裝 · 皆為最新版本</string>
+    <string name="installed_summary_updates">%1$d 款已安裝 · %2$d 款可更新</string>
+    <string name="installed_can_update">可更新至 %1$s</string>
+    <string name="settings_language_title">介面語言</string>
+    <string name="settings_language_desc">預設跟隨電視系統語言，也可在此手動切換介面語言。</string>
+    <string name="lang_system">跟隨系統</string>
+    <string name="lang_zh">简体中文</string>
+    <string name="lang_zh_tw">繁體中文</string>
+    <string name="lang_en">English</string>
+    <string name="lang_ja">日本語</string>
+    <string name="lang_ko">한국어</string>
+    <string name="lang_fr">Français</string>
+    <string name="lang_es">Español</string>
+    <string name="lang_de">Deutsch</string>
+    <string name="lang_pt">Português</string>
+    <string name="lang_ru">Русский</string>
+    <string name="settings_analytics_title">匿名統計</string>
+    <string name="settings_analytics_desc">匿名統計頁面瀏覽、應用下載次數、安裝健康度與當機記錄，用於呈現全站熱度與改進精選內容；全程僅使用隨機匿名識別碼，不含個人資訊，關閉後立即停止所有回報。</string>
+    <string name="toast_analytics_on">已開啟匿名統計</string>
+    <string name="toast_analytics_off">已關閉匿名統計</string>
+    <string name="settings_footer_note">開源應用均託管於 TVBee 高速鏡像並逐位元組校驗 SHA-256；長按應用磁貼上的 OK 鍵可快速開啟、更新或解除安裝。</string>
+    <string name="settings_version_latest">TVBee市場 v%1$s · 已是最新版本</string>
+    <string name="settings_version">TVBee市場 v%1$s</string>
+
+    <!-- Self Update Card & Dialog -->
+    <string name="self_update_card_title">TVBee市場 %1$s 可更新</string>
+    <string name="self_update_card_hint">目前 v%1$s · 由系統安裝介面完成更新，裝好後選「開啟」回到 TVBee市場</string>
+    <string name="self_update_current_ver">目前 v%1$s</string>
+    <string name="self_update_connecting">正在連線下載伺服器…</string>
+    <string name="self_update_downloading_total">正在下載 %1$s / %2$s · 再按一下取消</string>
+    <string name="self_update_downloading_bytes">正在下載 %1$s · 再按一下取消</string>
+    <string name="self_update_verifying">正在校驗安裝包…</string>
+    <string name="self_update_installing">正在開啟系統安裝介面…</string>
+    <string name="update_dialog_title">TVBee市場 %1$s</string>
+    <string name="update_dialog_new_version">新版本</string>
+    <string name="update_btn_downloading_indet">下載中… · 按下取消</string>
+    <string name="update_btn_downloading_pct">下載中 %1$d%% · 按下取消</string>
+    <string name="update_btn_verifying">正在校驗…</string>
+    <string name="update_btn_installing">正在安裝…</string>
+
+    <!-- Dialogs & Toasts -->
+    <string name="toast_cannot_open">無法在此裝置上開啟</string>
+    <string name="toast_allow_unknown_in_settings">請在系統設定中允許安裝未知來源應用</string>
+    <string name="qr_scan_github">用手機掃碼檢視原始碼倉庫</string>
+    <string name="qr_scan_source">用手機掃碼檢視應用來源頁</string>
+
+    <!-- Submit an app -->
+    <string name="submit_app">提交應用</string>
+    <string name="submit_badge">社群共建</string>
+    <string name="submit_title">掃碼提交應用</string>
+    <string name="submit_subtitle">找不到想裝的 TV 應用？手機掃碼即可推薦或提交上架</string>
+    <string name="submit_step_scan">用微信或相機掃碼開啟網頁</string>
+    <string name="submit_step_details">填寫應用名稱或 APK / GitHub 連結</string>
+    <string name="submit_step_review">通過安全檢查後即可上架市場</string>
+    <string name="submit_confirm">我知道了</string>
+    <string name="submit_back_hint">按返回鍵關閉</string>
+
+    <string name="perm_dialog_title">允許安裝應用</string>
+    <string name="perm_dialog_direct">安裝應用前，需要允許「TVBee市場」安裝未知來源的應用。開啟開關後按返回鍵回來即可。</string>
+    <string name="perm_dialog_indirect">安裝應用前，請確認已在系統設定「安全性與限制」中開啟「允許安裝未知來源的應用」。若已開啟，可直接選擇「繼續安裝」。</string>
+    <string name="perm_btn_continue">繼續安裝</string>
+    <string name="perm_btn_settings">前往設定</string>
+    <string name="exit_dialog_title">結束 TVBee市場</string>
+    <string name="exit_dialog_message">確定要結束應用程式嗎？</string>
+    <string name="exit_dialog_message_downloading">目前有下載任務正在進行，結束將會中斷下載。</string>
+    <string name="exit_btn_confirm">結束</string>
+    <string name="exit_btn_stay">留在這裡</string>
+
+    <!-- Install Manager Messages -->
+    <string name="install_unsupported_device">不支援此裝置</string>
+    <string name="install_failed">安裝失敗</string>
+    <string name="install_server_unreachable">無法連線至下載伺服器，請檢查網路後重試</string>
+    <string name="install_sha256_mismatch">校驗失敗：安裝包 SHA-256 不一致</string>
+    <string name="install_save_failed">無法儲存安裝包</string>
+    <string name="install_download_incomplete">下載不完整</string>
+    <string name="install_apk_corrupt">安裝包已損毀</string>
+    <string name="install_downgrade_blocked">已安裝較新版本（%1$s），無需降級</string>
+    <string name="install_sig_conflict_local">安裝包簽章與已安裝版本不同，無法覆蓋安裝，請先解除安裝舊版本</string>
+    <string name="install_system_unavailable">系統安裝程式無法使用，無法啟動安裝</string>
+    <string name="install_confirm_unavailable">系統安裝確認介面無法使用，請重試安裝</string>
+    <string name="install_success_toast">%1$s 已安裝</string>
+    <string name="install_sig_conflict">與已安裝版本簽章不同，請先解除安裝舊版本</string>
+    <string name="install_incompatible_version">此裝置無法安裝這個版本</string>
+    <string name="install_no_storage">儲存空間不足</string>
+</resources>

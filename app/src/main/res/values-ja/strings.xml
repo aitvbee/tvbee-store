@@ -1,0 +1,348 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">TVBee ストア</string>
+    <string name="brand_suffix">ストア</string>
+    <string name="splash_slogan">大画面をもっと楽しくする厳選アプリ</string>
+
+    <!-- GenTV Home Default Grid -->
+    <string name="ghcp_default_title">大画面おすすめアプリ</string>
+    <string name="ghcp_lead_title">ホームシアター構築</string>
+    <string name="ghcp_lead_subtitle">特集 · 12 アプリ</string>
+    <string name="ghcp_pick_charts_title">人気ランキング</string>
+    <string name="ghcp_pick_charts_subtitle">話題の定番 TV アプリ</string>
+    <string name="ghcp_pick_github_title">オープンソース</string>
+    <string name="ghcp_pick_github_subtitle">広告なし厳選 TV アプリ</string>
+    <string name="ghcp_group_quick">クイックアクセス</string>
+    <string name="ghcp_row_search_title">アプリ検索</string>
+    <string name="ghcp_row_search_subtitle">キーワードで素早く検索</string>
+    <string name="ghcp_row_installed_title">インストール済み・更新</string>
+    <string name="ghcp_row_installed_subtitle">アップデートを確認</string>
+    <string name="ghcp_row_noads_title">広告なしで快適に</string>
+    <string name="ghcp_row_noads_subtitle">すっきり視聴特集</string>
+    <string name="ghcp_group_explore">カテゴリから探す</string>
+    <string name="ghcp_row_video_title">動画・メディア</string>
+    <string name="ghcp_row_video_subtitle">シアター · プレイヤー</string>
+    <string name="ghcp_row_game_title">ゲーム・レトロ</string>
+    <string name="ghcp_row_game_subtitle">ストリーミング · エミュ</string>
+    <string name="ghcp_row_tool_title">便利ツール</string>
+    <string name="ghcp_row_tool_subtitle">キャスト · NAS</string>
+
+    <!-- Tabs & Categories -->
+    <string name="tab_github">オープンソース</string>
+    <string name="tab_home">ホーム</string>
+    <string name="tab_charts">ランキング</string>
+    <string name="tab_video">動画</string>
+    <string name="tab_games">ゲーム</string>
+    <string name="tab_tools">ツール</string>
+    <string name="tab_family">ファミリー</string>
+    <string name="tab_search">検索</string>
+
+    <string name="cat_github">オープンソース</string>
+    <string name="cat_video">動画・メディア</string>
+    <string name="cat_game">ゲーム・エミュ</string>
+    <string name="cat_tool">便利ツール</string>
+    <string name="cat_family">ファミリー</string>
+    <string name="cat_launcher">TV ランチャー</string>
+    <string name="cat_screensaver">スクリーンセーバー</string>
+    <string name="cat_default">アプリ</string>
+
+    <!-- Sub-categories -->
+    <string name="sub_vod_main">動画配信</string>
+    <string name="sub_theater_player">シアター・プレイヤー</string>
+    <string name="sub_music_ktv">音楽・カラオケ</string>
+    <string name="sub_clean_client">快適クライアント</string>
+    <string name="sub_opera_sports">スポーツ・キッズ</string>
+    <string name="sub_cloud_stream">クラウド・ストリーミング</string>
+    <string name="sub_emulator">レトロエミュレータ</string>
+    <string name="sub_casual_board">カジュアル・ボード</string>
+    <string name="sub_action_rpg">アクション・RPG</string>
+    <string name="sub_cast_transfer">キャスト・ファイル転送</string>
+    <string name="sub_cloud_nas">クラウド・NAS</string>
+    <string name="sub_launcher_screen">ホーム・壁紙</string>
+    <string name="sub_system_net">システム・ネットワーク</string>
+    <string name="sub_input_office">ブラウザ・入力・オフィス</string>
+    <string name="sub_commercial">業務用サイネージ</string>
+    <string name="sub_kids_early">知育・幼児</string>
+    <string name="sub_k12_study">学習・教養</string>
+    <string name="sub_fitness_dance">フィットネス</string>
+    <string name="sub_smart_home">スマートホーム・写真</string>
+    <string name="sub_news_finance">ニュース・経済</string>
+
+    <!-- Common Actions & Badges -->
+    <string name="action_get">入手</string>
+    <string name="action_open">開く</string>
+    <string name="action_update">更新</string>
+    <string name="action_update_to">%1$s に更新</string>
+    <string name="action_retry">再試行</string>
+    <string name="action_unsupported">非対応</string>
+    <string name="action_cancel_download">ダウンロード中止</string>
+    <string name="action_view_details">詳細を見る</string>
+    <string name="action_uninstall">アンインストール</string>
+    <string name="action_source_repo">ソースコード</string>
+    <string name="action_ok">OK</string>
+    <string name="action_cancel">キャンセル</string>
+    <string name="action_later">後で</string>
+    <string name="action_maybe_later">今はしない</string>
+    <string name="action_more">もっと見る</string>
+    <string name="action_update_all">すべて更新</string>
+    <string name="action_update_now">今すぐ更新</string>
+    <string name="action_enable">オン</string>
+    <string name="action_disable">オフ</string>
+
+    <string name="time_today">今日</string>
+    <string name="time_yesterday">昨日</string>
+    <string name="time_days_ago">%1$d日前</string>
+    <string name="time_month_ago">1か月前</string>
+    <string name="time_months_ago">%1$dか月前</string>
+    <string name="time_year_ago">1年前</string>
+    <string name="time_years_ago">%1$d年前</string>
+
+    <string name="phase_connecting">接続中</string>
+    <string name="phase_downloading">ダウンロード中</string>
+    <string name="phase_verifying">検証中</string>
+    <string name="phase_installing">インストール中</string>
+
+    <string name="badge_opensource">OSS</string>
+    <string name="badge_opensource_noads">広告なし</string>
+    <string name="badge_commercial">商用</string>
+    <string name="badge_installed">インストール済み</string>
+    <string name="count_apps">%1$d 件</string>
+    <string name="collection_count">特集 · %1$d 件</string>
+
+    <!-- Discover / Home -->
+    <string name="home_picks_title">編集部のおすすめ</string>
+    <string name="home_picks_subtitle">動画・音楽・キャスト・ファミリー向けの定番アプリを厳選</string>
+    <string name="home_github_title">オープンソース厳選</string>
+    <string name="home_github_subtitle">広告なしの厳選オープンソース TV アプリ · 左キーで全一覧へ</string>
+    <string name="home_collections_title">特集コレクション</string>
+    <string name="home_collections_subtitle">%1$d 個のシーン別まとめでまとめて導入</string>
+    <string name="home_charts_title">ランキング直通</string>
+    <string name="home_charts_subtitle">総合人気・カテゴリ別・GitHub スター順ランキング</string>
+    <string name="home_hot_title">人気のアプリ</string>
+    <string name="home_hot_subtitle">大画面でよく選ばれている定番ランキング</string>
+    <string name="home_recent_title">最近の更新</string>
+    <string name="home_recent_subtitle">最新リリースを随時同期中</string>
+    <string name="home_all_categories">カテゴリ一覧</string>
+    <string name="home_footer">全 %1$d 件の TV アプリを収録（GitHub オープンソース %2$d 件・コミュニティ収集 %3$d 件）· 高速ミラー配信 &amp; SHA-256 自動検証</string>
+
+    <string name="chart_shortcut_overall">総合ランキング</string>
+    <string name="chart_shortcut_video">動画ランキング</string>
+    <string name="chart_shortcut_music">音楽・カラオケ</string>
+    <string name="chart_shortcut_tool">ツールランキング</string>
+    <string name="chart_shortcut_github">GitHub スター</string>
+
+    <!-- GitHub Featured & Sub-category Tabs -->
+    <string name="gh_subtitle">広告なしのオープンソース Android TV アプリ %1$d 件 · 高速ミラー &amp; SHA-256 検証済み</string>
+    <string name="gh_filter_all">すべて (%1$d)</string>
+    <string name="gh_filter_clean">広告なし動画</string>
+    <string name="gh_filter_theater">ホームシアター</string>
+    <string name="gh_filter_game">ゲーム・エミュ</string>
+    <string name="gh_filter_tool">便利ツール</string>
+    <string name="gh_filter_launcher">ランチャー</string>
+    <string name="gh_filter_stars">スター順</string>
+    <string name="sub_filter_all">すべて (%1$d)</string>
+
+    <!-- Charts -->
+    <string name="chart_overall_label">総合</string>
+    <string name="chart_overall_title">総合人気ランキング</string>
+    <string name="chart_overall_subtitle">ダウンロード数と大画面での評価による総合順位</string>
+    <string name="chart_video_label">動画</string>
+    <string name="chart_video_title">動画・シアターランキング</string>
+    <string name="chart_video_subtitle">人気の動画配信・メディアプレイヤー</string>
+    <string name="chart_music_label">音楽</string>
+    <string name="chart_music_title">音楽・カラオケランキング</string>
+    <string name="chart_music_subtitle">高音質音楽ライブラリとリビングカラオケ</string>
+    <string name="chart_game_label">ゲーム</string>
+    <string name="chart_game_title">TV ゲーム人気ランキング</string>
+    <string name="chart_game_subtitle">クラウドゲーム・レトロエミュ・カジュアル</string>
+    <string name="chart_tool_label">ツール</string>
+    <string name="chart_tool_title">ツール・NAS ランキング</string>
+    <string name="chart_tool_subtitle">プライベートクラウド・キャスト・転送ツール</string>
+    <string name="chart_github_label">GitHub</string>
+    <string name="chart_github_title">GitHub スターランキング</string>
+    <string name="chart_github_subtitle">人気のオープンソース Android TV プロジェクト</string>
+    <string name="chart_more_ranked">その他のランクイン</string>
+    <string name="chart_downloaded_caption">%1$s · %2$s 回ダウンロード</string>
+
+    <!-- Detail Screen -->
+    <string name="detail_preview">プレビュー</string>
+    <string name="detail_about">概要</string>
+    <string name="detail_whats_new">最新情報</string>
+    <string name="detail_no_notes">このバージョンのリリースノートはありません。</string>
+    <string name="detail_full_notes">更新履歴をすべて見る</string>
+    <string name="detail_similar">関連アプリ</string>
+    <string name="detail_connecting">高速サーバーに接続中…</string>
+    <string name="detail_downloaded_bytes">%1$s ダウンロード済み</string>
+    <string name="detail_press_ok_cancel">決定キーで中止</string>
+    <string name="detail_verifying">パッケージの整合性を検証中…</string>
+    <string name="detail_install_hint">システムのインストール画面で「インストール」を選び決定キーを押してください</string>
+    <string name="detail_installed_update">インストール済み %1$s · 新版 %2$s</string>
+    <string name="detail_installed_ver">インストール済み %1$s</string>
+    <string name="detail_mirror_source">高速ミラー · SHA-256 検証</string>
+    <string name="detail_github_source">GitHub Releases より取得</string>
+    <string name="detail_web_source">コミュニティ収録</string>
+
+    <string name="info_downloads">ダウンロード</string>
+    <string name="info_recent_7d">直近7日 +%1$s</string>
+    <string name="info_total_downloads">累計</string>
+    <string name="info_github_stars">GitHub Star</string>
+    <string name="info_opensource_stars">オープンソース</string>
+    <string name="info_version">バージョン</string>
+    <string name="info_size">サイズ</string>
+    <string name="info_device_unsupported">非対応端末</string>
+    <string name="info_size_on_download">取得時に確認</string>
+    <string name="info_category">カテゴリ</string>
+    <string name="info_language">言語</string>
+    <string name="info_lang_default">中国語</string>
+    <string name="info_lang_note">UI 言語</string>
+    <string name="info_compat">TV 対応</string>
+    <string name="info_compat_bigscreen">大画面対応</string>
+    <string name="info_compat_tv">TV 専用</string>
+    <string name="info_compat_note">リモコン操作</string>
+    <string name="info_license">ライセンス</string>
+    <string name="info_license_undeclared">未記載</string>
+    <string name="info_license_other">その他</string>
+    <string name="info_license_see_repo">リポジトリ参照</string>
+    <string name="info_license_oss">OSS ライセンス</string>
+
+    <string name="support_section">対応デバイス</string>
+    <string name="support_gamepad_title">ゲームパッド</string>
+    <string name="support_gamepad_desc">Bluetooth / USB コントローラー対応</string>
+    <string name="support_remote_title">TV リモコン</string>
+    <string name="support_remote_desc">十字キーと決定キーで快適操作</string>
+    <string name="support_keyboard_title">キーボード・マウス</string>
+    <string name="support_keyboard_desc">外付けキーボード・マウスに対応</string>
+    <string name="support_voice_title">音声入力</string>
+    <string name="support_voice_desc">リモコンの音声検索に対応</string>
+    <string name="support_no_tv_icon_title">TV ホームアイコンなし</string>
+    <string name="support_no_tv_icon_desc">TVBee ストア内、またはシステム設定のアプリ一覧から起動</string>
+
+    <string name="info_grid_title">詳細情報</string>
+    <string name="info_repo">リポジトリ</string>
+    <string name="info_package">パッケージ名</string>
+    <string name="info_package_auto">インストール時に自動検出</string>
+    <string name="info_forks_issues">Forks / Issues</string>
+    <string name="info_forks_issues_val">%1$s · 未解決 %2$d 件</string>
+    <string name="info_last_commit">最終コミット</string>
+    <string name="info_apk">パッケージ</string>
+    <string name="info_no_compatible_apk">この端末に対応した APK がありません</string>
+    <string name="info_integrity">整合性チェック</string>
+    <string name="info_integrity_sha256">ダウンロード後に SHA-256 ハッシュを自動検証</string>
+    <string name="info_integrity_none">チェックサム未提供</string>
+    <string name="info_channel">配信チャネル</string>
+    <string name="info_channel_pre">プレリリース（ベータ版）</string>
+    <string name="info_channel_stable">安定版</string>
+    <string name="info_dev_lang">開発言語</string>
+    <string name="info_min_sdk">対応 OS</string>
+    <string name="info_source">提供元</string>
+    <string name="info_category_path">カテゴリ</string>
+    <string name="info_updated_at">更新日</string>
+    <string name="info_app_version">バージョン</string>
+    <string name="info_install_method">インストール方式</string>
+    <string name="info_install_method_val">直接ダウンロードしてシステムインストーラーを起動</string>
+
+    <!-- Search Screen -->
+    <string name="search_placeholder">英字やキーワードを入力してアプリを検索</string>
+    <string name="search_trending_title">人気の検索</string>
+    <string name="search_trending_subtitle">アプリ名・英字キーワード・頭文字で検索できます</string>
+    <string name="search_results_title">検索結果</string>
+    <string name="search_no_results">「%1$s」は見つかりませんでした</string>
+    <string name="search_results_count">「%1$s」 · %2$d 件</string>
+    <string name="key_space">空白</string>
+    <string name="key_clear">消去</string>
+    <string name="trend_iqiyi">iQIYI</string>
+    <string name="trend_tencent">Tencent</string>
+    <string name="trend_bilibili">Bilibili</string>
+    <string name="trend_nas">NAS/クラウド</string>
+    <string name="trend_cast">キャスト</string>
+    <string name="trend_kids">キッズ</string>
+    <string name="trend_github">GitHub OSS</string>
+
+    <!-- Installed & Settings -->
+    <string name="installed_title">インストール済み・更新</string>
+    <string name="installed_empty">TVBee ストアからインストールされたアプリはまだありません</string>
+    <string name="installed_summary_all_latest">%1$d 件インストール済み · すべて最新です</string>
+    <string name="installed_summary_updates">%1$d 件インストール済み · %2$d 件の更新があります</string>
+    <string name="installed_can_update">%1$s に更新可能</string>
+    <string name="settings_language_title">表示言語</string>
+    <string name="settings_language_desc">既定ではテレビのシステム言語に従います。ここから手動で切り替えられます。</string>
+    <string name="lang_system">システムに従う</string>
+    <string name="lang_zh">简体中文</string>
+    <string name="lang_zh_tw">繁體中文</string>
+    <string name="lang_en">English</string>
+    <string name="lang_ja">日本語</string>
+    <string name="lang_ko">한국어</string>
+    <string name="lang_fr">Français</string>
+    <string name="lang_es">Español</string>
+    <string name="lang_de">Deutsch</string>
+    <string name="lang_pt">Português</string>
+    <string name="lang_ru">Русский</string>
+    <string name="settings_analytics_title">匿名統計</string>
+    <string name="settings_analytics_desc">ランキング表示や品質改善のため、匿名の閲覧数・ダウンロード数・クラッシュ情報のみを収集します。個人情報は含まれず、オフにすると即座に送信を停止します。</string>
+    <string name="toast_analytics_on">匿名統計をオンにしました</string>
+    <string name="toast_analytics_off">匿名統計をオフにしました</string>
+    <string name="settings_footer_note">オープンソース APK は高速ミラー配信 &amp; SHA-256 自動検証されます。アプリカードで決定キーを長押しするとメニューが開きます。</string>
+    <string name="settings_version_latest">TVBee ストア v%1$s · 最新バージョン</string>
+    <string name="settings_version">TVBee ストア v%1$s</string>
+
+    <!-- Self Update Card & Dialog -->
+    <string name="self_update_card_title">TVBee ストア %1$s が利用可能</string>
+    <string name="self_update_card_hint">現在 v%1$s · システム画面で更新後、「開く」で戻ります</string>
+    <string name="self_update_current_ver">現在 v%1$s</string>
+    <string name="self_update_connecting">サーバーに接続中…</string>
+    <string name="self_update_downloading_total">ダウンロード中 %1$s / %2$s · もう一度押すと中止</string>
+    <string name="self_update_downloading_bytes">ダウンロード中 %1$s · もう一度押すと中止</string>
+    <string name="self_update_verifying">パッケージ検証中…</string>
+    <string name="self_update_installing">インストール画面を開いています…</string>
+    <string name="update_dialog_title">TVBee ストア %1$s</string>
+    <string name="update_dialog_new_version">新バージョン</string>
+    <string name="update_btn_downloading_indet">ダウンロード中… · 押して中止</string>
+    <string name="update_btn_downloading_pct">ダウンロード中 %1$d%% · 押して中止</string>
+    <string name="update_btn_verifying">検証中…</string>
+    <string name="update_btn_installing">インストール中…</string>
+
+    <!-- Dialogs & Toasts -->
+    <string name="toast_cannot_open">この端末では開けません</string>
+    <string name="toast_allow_unknown_in_settings">システム設定で不明なアプリのインストールを許可してください</string>
+    <string name="qr_scan_github">スマホで読み取ってリポジトリを見る</string>
+    <string name="qr_scan_source">スマホで読み取って提供元ページを見る</string>
+
+    <!-- Submit an app -->
+    <string name="submit_app">アプリを提案</string>
+    <string name="submit_badge">コミュニティ</string>
+    <string name="submit_title">スキャンしてアプリを提案</string>
+    <string name="submit_subtitle">お探しの TV アプリがない場合は、スマホで読み取って推薦や掲載申請ができます。</string>
+    <string name="submit_step_scan">WeChat またはカメラでコードを読み取ります</string>
+    <string name="submit_step_details">アプリ名か APK・GitHub のリンクを入力します</string>
+    <string name="submit_step_review">安全性の確認後、ストアに掲載されます</string>
+    <string name="submit_confirm">わかりました</string>
+    <string name="submit_back_hint">戻るボタンで閉じる</string>
+
+    <string name="perm_dialog_title">インストール権限の許可</string>
+    <string name="perm_dialog_direct">アプリをインストールする前に、TVBee ストアに「不明なアプリのインストール」を許可してください。許可後、戻るキーで戻ります。</string>
+    <string name="perm_dialog_indirect">システム設定のセキュリティ項目で「不明なアプリのインストール」が有効になっていることを確認してください。すでに有効な場合は「続行」を選択できます。</string>
+    <string name="perm_btn_continue">続行</string>
+    <string name="perm_btn_settings">設定を開く</string>
+    <string name="exit_dialog_title">TVBee ストアを終了</string>
+    <string name="exit_dialog_message">アプリを終了してもよろしいですか？</string>
+    <string name="exit_dialog_message_downloading">ダウンロードが進行中です。終了すると中断されます。</string>
+    <string name="exit_btn_confirm">終了</string>
+    <string name="exit_btn_stay">キャンセル</string>
+
+    <!-- Install Manager Messages -->
+    <string name="install_unsupported_device">この端末はサポートされていません</string>
+    <string name="install_failed">インストールに失敗しました</string>
+    <string name="install_server_unreachable">ダウンロードサーバーに接続できません。ネットワークを確認してください</string>
+    <string name="install_sha256_mismatch">検証失敗：APK の SHA-256 が一致しません</string>
+    <string name="install_save_failed">APK ファイルを保存できませんでした</string>
+    <string name="install_download_incomplete">ダウンロードが完了しませんでした</string>
+    <string name="install_apk_corrupt">APK パッケージが破損しています</string>
+    <string name="install_downgrade_blocked">より新しいバージョン（%1$s）がインストール済みです</string>
+    <string name="install_sig_conflict_local">インストール済みアプリと署名が異なります。古いバージョンを先に削除してください</string>
+    <string name="install_system_unavailable">システムインストーラーを起動できません</string>
+    <string name="install_confirm_unavailable">インストール確認画面を開けません。再試行してください</string>
+    <string name="install_success_toast">%1$s をインストールしました</string>
+    <string name="install_sig_conflict">署名が競合しています。古いバージョンを先にアンインストールしてください</string>
+    <string name="install_incompatible_version">このバージョンはこの端末に対応していません</string>
+    <string name="install_no_storage">ストレージ容量が不足しています</string>
+</resources>

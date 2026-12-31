@@ -4,7 +4,6 @@ package com.xingxuan.tv.ui
 
 import android.app.Activity
 import android.util.Log
-import androidx.annotation.StringRes
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.xingxuan.tv.R
@@ -13,11 +12,13 @@ import com.xingxuan.tv.data.LanguageMode
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -39,10 +40,10 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
@@ -62,16 +63,29 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.xingxuan.tv.data.AppEntry
 import com.xingxuan.tv.data.Catalog
 import com.xingxuan.tv.data.formatStars
 import com.xingxuan.tv.install.InstallState
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 /** Sub-category definitions for each top-level tab. */
 val VIDEO_SUBS: List<Pair<String, Int>> = listOf(
@@ -110,19 +124,21 @@ val FAMILY_SUBS: List<Pair<String, Int>> = listOf(
 fun PageColumn(
     list: LazyListState, top: Int = 172,
     spec: androidx.compose.foundation.gestures.BringIntoViewSpec? = null,
-    content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit,
+    content: PageListScope.() -> Unit,
 ) {
     val pageSpec = spec ?: remember { PivotBringIntoView(0.3f) }
     val scope = rememberCoroutineScope()
     val scroller = remember(list) { PageScroller(list, scope) }
     scroller.spec = pageSpec
+    val active = LocalPageActive.current
+    LaunchedEffect(active) { if (!active) scroller.stop() }
     val itemModifier = remember(scroller) { PageScrollElement(scroller) }
     val firstItemModifier = remember(scroller) { PageScrollElement(scroller, first = true) }
     CompositionLocalProvider(LocalBringIntoViewSpec provides pageSpec) {
         LazyColumn(
             Modifier.fillMaxSize().onPlaced { scroller.viewport = it }, state = list,
             contentPadding = PaddingValues(top = top.dp, bottom = 140.dp),
-        ) { PageListScope(this, itemModifier, firstItemModifier).content() }
+        ) { PageListScope(this, itemModifier, firstItemModifier, list, scope).content() }
     }
 }
 
@@ -170,6 +186,8 @@ fun DiscoverScreen(catalog: Catalog, states: Map<String, InstallState>, scroll: 
     val scope = rememberCoroutineScope()
     val scroller = remember(scroll) { PageScroller(scroll, scope) }
     scroller.spec = pageSpec
+    val active = LocalPageActive.current
+    LaunchedEffect(active) { if (!active) scroller.stop() }
     val itemModifier = remember(scroller) { PageScrollElement(scroller) }
     val firstItemModifier = remember(scroller) { PageScrollElement(scroller, first = true) }
     val atTopState = remember(scroll) { derivedStateOf { scroll.value < 40 } }
@@ -232,8 +250,8 @@ fun DiscoverScreen(catalog: Catalog, states: Map<String, InstallState>, scroll: 
                             Modifier.fillMaxWidth().padding(horizontal = 120.dp).padding(top = 24.dp),
                             horizontalArrangement = Arrangement.spacedBy(20.dp),
                         ) {
-                            chartShortcuts.forEach { (label, m) ->
-                                PillButton(label, height = 58.dp) { nav.open(Route.Charts(m)) }
+                            chartShortcuts.forEachIndexed { index, (label, m) ->
+                                PillButton(label, Modifier.lockRowEdges(index == 0, index == chartShortcuts.lastIndex), height = 58.dp) { nav.open(Route.Charts(m)) }
                             }
                         }
                     }
@@ -315,7 +333,7 @@ fun GitHubFeaturedScreen(catalog: Catalog, states: Map<String, InstallState>, li
         }
     }
     PageColumn(list, top = 168) {
-        item("gh_header") {
+        item("gh_header", contentType = "gh_header") {
             Column(Modifier.padding(bottom = 16.dp)) {
                 SectionTitle(stringResource(R.string.tab_github), stringResource(R.string.gh_subtitle, ghAll.size), sparkle = Palette.indigo)
                 Spacer(Modifier.height(22.dp))
@@ -369,7 +387,7 @@ fun SubCategoryTabScreen(
         )
     }
     PageColumn(list, top = 168) {
-        item("sub_bar") {
+        item("sub_bar", contentType = "sub_bar") {
             Column(Modifier.padding(bottom = 14.dp)) {
                 FilterPillBar(filters, selected, onSelect = { selected = it })
             }
@@ -412,9 +430,10 @@ private fun FilterPillBar(
             contentPadding = PaddingValues(horizontal = 120.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            itemsIndexed(items, key = { _, it -> it.first }) { idx, (key, label) ->
+            itemsIndexed(items, key = { _, it -> it.first }, contentType = { _, _ -> "filter" }) { idx, (key, label) ->
                 val isSelected = key == selected || (selected !in requesters && idx == 0)
                 val pillMod = Modifier
+                    .lockRowEdges(first = idx == 0, last = idx == items.lastIndex)
                     .focusRequester(requesters.getValue(key))
                     .then(if (isSelected) Modifier.focusRequester(entry) else Modifier)
                 PillButton(
@@ -474,25 +493,40 @@ private fun FeaturedCarousel(catalog: Catalog, states: Map<String, InstallState>
                     contentPadding = PaddingValues(horizontal = 435.dp, vertical = 20.dp),
                     horizontalArrangement = Arrangement.spacedBy(36.dp),
                 ) {
-                    items(virtual, key = { it }) { i ->
+                    items(virtual, key = { it }, contentType = { "banner" }) { i ->
                         val (f, app) = features[i % n]
-                        val m = if (i == index) Modifier.focusRequester(entry) else Modifier
+                        val isEntry by remember(i) { derivedStateOf { i == index } }
+                        val m = if (isEntry) Modifier.focusRequester(entry) else Modifier
                         Box(m.returnFocus("featured/$i")) {
                             FeaturedBanner(app, f, onFocus = { if (it) { index = i; nav.prefetch(app) } }) { nav.openApp(app, "featured/$i") }
                         }
                     }
                 }
             }
-            if (n > 1) {
-                Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.Center) {
-                    (0 until n).forEach { i ->
-                        val on = i == index % n
-                        val w by animateDpAsState(if (on) 30.dp else 10.dp, tween(300, easing = TvEase), label = "dot")
-                        val c by animateColorAsState(if (on) Palette.honey else Palette.dot, label = "dotc")
-                        Box(Modifier.padding(horizontal = 6.dp).width(w).height(10.dp).clip(CircleShape).background(c))
-                    }
-                }
-            }
+            if (n > 1) CarouselDots(n) { index % n }
+        }
+    }
+}
+
+/** The strip has a fixed height. Its animated widths and colours only invalidate this drawing. */
+@Composable
+private fun CarouselDots(count: Int, selected: () -> Int) {
+    val current = selected()
+    val widths = List(count) { i ->
+        animateDpAsState(if (i == current) 30.dp else 10.dp, tween(300, easing = TvEase), label = "dot")
+    }
+    val colors = List(count) { i ->
+        animateColorAsState(if (i == current) Palette.honey else Palette.dot, label = "dotc")
+    }
+    Canvas(Modifier.fillMaxWidth().padding(top = 6.dp).height(10.dp).graphicsLayer()) {
+        val pad = 6.dp.roundToPx()
+        val total = widths.sumOf { it.value.roundToPx() + 2 * pad }
+        var x = ((size.width - total) / 2f).roundToInt() + pad
+        for (slot in 0 until count) {
+            val i = if (layoutDirection == LayoutDirection.Ltr) slot else count - 1 - slot
+            val w = widths[i].value.roundToPx()
+            drawRoundRect(colors[i].value, Offset(x.toFloat(), 0f), Size(w.toFloat(), size.height), CornerRadius(size.height / 2f))
+            x += w + 2 * pad
         }
     }
 }
@@ -515,9 +549,9 @@ private fun CategoryRow(catalog: Catalog) {
             Modifier.fillMaxWidth().padding(horizontal = 120.dp).padding(top = 30.dp),
             horizontalArrangement = Arrangement.spacedBy(28.dp),
         ) {
-            items.forEach { (c, targetTab, n) ->
+            items.forEachIndexed { index, (c, targetTab, n) ->
                 val k = "category/$c"
-                CategoryCard(c, n, Modifier.weight(1f).returnFocus(k)) {
+                CategoryCard(c, n, Modifier.weight(1f).lockRowEdges(index == 0, index == items.lastIndex).returnFocus(k)) {
                     nav.returnFocus = k
                     nav.selectTab(targetTab)
                 }
@@ -551,7 +585,7 @@ private val CategoryWord = ts(82, 900, tracking = -0.02f).copy(
 @Composable
 private fun CategoryCard(category: String, count: Int, modifier: Modifier, onClick: () -> Unit) {
     val look = categoryLooks[category] ?: CategoryLook("APPS", Color(0xFF9AA4B8), Color(0xFF4C566A))
-    LiftCard(modifier.height(196.dp), RoundedCornerShape(24.dp), focusedScale = 1.07f, focusElevation = 30.dp, onClick = onClick) {
+    LiftCard(modifier.height(196.dp), RoundedCornerShape(24.dp), cornerRadius = 24.dp, focusedScale = 1.07f, focusElevation = 30.dp, onClick = onClick) {
         Box(
             Modifier.fillMaxSize().background(
                 Brush.linearGradient(listOf(look.light, look.deep), start = androidx.compose.ui.geometry.Offset.Zero, end = androidx.compose.ui.geometry.Offset.Infinite),
@@ -572,8 +606,85 @@ private fun CategoryCard(category: String, count: Int, modifier: Modifier, onCli
     }
 }
 
+/** Move one row at a time, even when focus search could see a different row via beyond-bounds
+ * layout. Only attached cells own requesters. A queued move is bound to the original focus owner. */
+private class GridFocus(
+    private val list: LazyListState, private val firstRow: Int, private val cols: Int,
+    private val scope: CoroutineScope,
+) {
+    private val cells = mutableMapOf<Int, FocusRequester>()
+    private var pending: Job? = null
+    private var pendingIndex = -1
+    private var pendingStep = 0
+
+    @Composable
+    fun cell(index: Int, count: Int): Modifier {
+        val requester = remember { FocusRequester() }
+        val frame = LocalFocusFrame.current
+        val bounce = LocalEdgeBounce.current
+        DisposableEffect(this, index) {
+            cells[index] = requester
+            onDispose {
+                if (pendingIndex == index) pending?.cancel()
+                if (cells[index] === requester) cells.remove(index)
+            }
+        }
+        return Modifier.focusRequester(requester).onFocusChanged {
+            if (!it.isFocused && pendingIndex == index) pending?.cancel()
+        }.onPreviewKeyEvent { event ->
+            if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+            val step = when (event.key) {
+                Key.DirectionUp -> -1
+                Key.DirectionDown -> 1
+                else -> return@onPreviewKeyEvent false
+            }
+            // A held key cannot restart a pending hand-off on every repeat.
+            if (pending?.isActive == true) {
+                if (pendingIndex == index && step == pendingStep) {
+                    bounce?.suppress()
+                    return@onPreviewKeyEvent true
+                }
+                pending?.cancel()
+            }
+            val row = index / cols
+            val next = row + step
+            val destination = adjacentGridIndex(index, step, cols, count)
+            if (destination == null) {
+                // Up can reach the selected filter or keyboard. Installed has settings below the grid.
+                return@onPreviewKeyEvent step > 0 && firstRow + next >= list.layoutInfo.totalItemsCount
+            }
+            fun move(): Boolean {
+                // During a pivot scroll the destination often has no cell yet. Avoid observing
+                // or scanning layoutInfo until a requester is actually available.
+                val cell = cells[destination] ?: return false
+                return list.layoutInfo.visibleItemsInfo.any { it.index == firstRow + next } && cell.tryFocus()
+            }
+            if (move()) return@onPreviewKeyEvent true
+            val source = frame?.focused
+            fun stillHere() = frame?.focused === source && (frame?.dialogs ?: 0) == 0 && cells[index] === requester
+            bounce?.suppress()
+            pendingIndex = index
+            pendingStep = step
+            pending = scope.launch {
+                // One waiter for the entire burst. Keep the frame budget independent of refresh
+                // rate, including the two frames allowed for a new pivot scroll to start.
+                for (attempt in 1..12) {
+                    withFrameNanos { }
+                    if (!stillHere() || move()) return@launch
+                    if (attempt >= 2 && !list.isScrollInProgress) break
+                }
+                val current = list.layoutInfo.visibleItemsInfo.firstOrNull { it.index == firstRow + row } ?: return@launch
+                list.animateScrollBy(step * current.size.toFloat(), tween(110, easing = TvEase))
+                withFrameNanos { }
+                if (stillHere()) move()
+            }
+            true
+        }
+    }
+}
+
 /** 4-up grid of app tiles inside a page column. */
-fun androidx.compose.foundation.lazy.LazyListScope.tileGrid(
+fun PageListScope.tileGrid(
     keyPrefix: String, apps: List<AppEntry>, width: Int = 384, cols: Int = 4, startPad: Int = 120,
     caption: (AppEntry) -> String = { it.subtitle }, rank: Boolean = false, badge: (AppEntry) -> Boolean = { false },
     tag: (AppEntry) -> String? = { null },
@@ -581,10 +692,11 @@ fun androidx.compose.foundation.lazy.LazyListScope.tileGrid(
     onClick: ((AppEntry, String) -> Unit)? = null,
 ) {
     val rowCount = (apps.size + cols - 1) / cols
+    val grid = GridFocus(list, itemCount, cols, pageScope)
     items(
         rowCount,
         key = { r -> "$keyPrefix/row$r" },
-        contentType = { r -> "grid_row_${minOf(cols, apps.size - r * cols)}" },
+        contentType = { r -> minOf(cols, apps.size - r * cols) },
     ) { r ->
         val start = r * cols
         val end = minOf(start + cols, apps.size)
@@ -601,7 +713,8 @@ fun androidx.compose.foundation.lazy.LazyListScope.tileGrid(
                     AppTile(
                         a, k, width = width.dp, caption = caption(a),
                         rank = if (rank) i + 1 else null, badge = badge(a), tag = tag(a),
-                        modifier = if (entry && r == 0 && c == 0) Modifier.focusRequester(entryReq) else Modifier,
+                        modifier = grid.cell(i, apps.size).lockRowEdges(first = i == start, last = i == end - 1)
+                            .then(if (entry && r == 0 && c == 0) Modifier.focusRequester(entryReq) else Modifier),
                         onClick = onClick?.let { fn -> { fn(a, k) } },
                     )
                 }
@@ -615,7 +728,7 @@ fun AppGridScreen(title: String, subtitle: String?, apps: List<AppEntry>, states
     val list = rememberLazyListState()
     val ossBadge = stringResource(R.string.badge_opensource)
     PageColumn(list, top = 96) {
-        item("title") {
+        item("title", contentType = "title") {
             Column(Modifier.padding(horizontal = 120.dp)) {
                 Txt(title, ts(56, 600, tracking = -0.01f))
                 if (subtitle != null) Txt(subtitle, ts(26, 400, Palette.secondary), Modifier.padding(top = 10.dp))
@@ -652,7 +765,7 @@ fun InstalledScreen(catalog: Catalog, states: Map<String, InstallState>, self: A
     val analyticsOnMsg = stringResource(R.string.toast_analytics_on)
     val analyticsOffMsg = stringResource(R.string.toast_analytics_off)
     PageColumn(list, top = 96) {
-        item("title") {
+        item("title", contentType = "title") {
             Column(Modifier.padding(horizontal = 120.dp)) {
                 Txt(stringResource(R.string.installed_title), ts(56, 600, tracking = -0.01f))
                 Txt(
@@ -674,7 +787,7 @@ fun InstalledScreen(catalog: Catalog, states: Map<String, InstallState>, self: A
             caption = { a -> (states[a.id] as InstallState.Installed).let { if (it.update) updateCaptionFmt.format(a.release.tag.take(14)) else "v${it.versionName.take(18)}" } },
             badge = { (states[it.id] as? InstallState.Installed)?.update == true },
         )
-        item("settings") {
+        item("settings", contentType = "settings") {
             Column(Modifier.padding(horizontal = 120.dp).padding(top = 40.dp)) {
                 Txt(stringResource(R.string.settings_language_title), ts(34, 600))
                 Txt(
@@ -682,17 +795,7 @@ fun InstalledScreen(catalog: Catalog, states: Map<String, InstallState>, self: A
                     ts(24, 400, Palette.secondary, lineHeight = androidx.compose.ui.unit.TextUnit(36f, androidx.compose.ui.unit.TextUnitType.Sp)),
                     Modifier.padding(top = 10.dp, bottom = 24.dp).width(1300.dp),
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                    PillButton(stringResource(R.string.lang_system), height = 64.dp, selected = currentLang == LanguageMode.SYSTEM) {
-                        switchLang(LanguageMode.SYSTEM)
-                    }
-                    PillButton(stringResource(R.string.lang_zh), height = 64.dp, selected = currentLang == LanguageMode.ZH) {
-                        switchLang(LanguageMode.ZH)
-                    }
-                    PillButton(stringResource(R.string.lang_en), height = 64.dp, selected = currentLang == LanguageMode.EN) {
-                        switchLang(LanguageMode.EN)
-                    }
-                }
+                LanguageSelector(currentLang, isEntry = self == null && installed.isEmpty(), onSelect = switchLang)
                 if (analytics.available) {
                     Txt(stringResource(R.string.settings_analytics_title), ts(34, 600), Modifier.padding(top = 44.dp))
                     Txt(
@@ -701,8 +804,8 @@ fun InstalledScreen(catalog: Catalog, states: Map<String, InstallState>, self: A
                         Modifier.padding(top = 10.dp, bottom = 28.dp).width(1300.dp),
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                        PillButton(stringResource(R.string.action_enable), height = 64.dp, selected = consent) { analytics.setConsent(true); nav.toast(analyticsOnMsg) }
-                        PillButton(stringResource(R.string.action_disable), height = 64.dp, selected = !consent) { analytics.setConsent(false); nav.toast(analyticsOffMsg) }
+                        PillButton(stringResource(R.string.action_enable), Modifier.lockRowEdges(first = true), height = 64.dp, selected = consent) { analytics.setConsent(true); nav.toast(analyticsOnMsg) }
+                        PillButton(stringResource(R.string.action_disable), Modifier.lockRowEdges(last = true), height = 64.dp, selected = !consent) { analytics.setConsent(false); nav.toast(analyticsOffMsg) }
                     }
                 }
                 Txt(stringResource(R.string.settings_footer_note), ts(22, 400, Palette.tertiary), Modifier.padding(top = 40.dp))
@@ -711,6 +814,38 @@ fun InstalledScreen(catalog: Catalog, states: Map<String, InstallState>, self: A
                     else stringResource(R.string.settings_version, com.xingxuan.tv.BuildConfig.VERSION_NAME),
                     ts(22, 400, Palette.tertiary), Modifier.padding(top = 12.dp),
                 )
+            }
+        }
+    }
+}
+
+/** Equal columns keep Up/Down predictable. Clamp the fourth column into the shorter final row. */
+@Composable
+private fun LanguageSelector(current: LanguageMode, isEntry: Boolean, onSelect: (LanguageMode) -> Unit) {
+    val rows = remember { LanguageMode.entries.chunked(4) }
+    val requesters = remember { LanguageMode.entries.associateWith { FocusRequester() } }
+    val entry = LocalEntryFocus.current
+    Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        rows.forEachIndexed { rowIndex, row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+                row.forEachIndexed { col, mode ->
+                    val selected = mode == current
+                    PillButton(
+                        text = stringResource(mode.label),
+                        modifier = Modifier
+                            .width(308.dp)
+                            .focusRequester(requesters.getValue(mode))
+                            .then(if (isEntry && selected) Modifier.focusRequester(entry) else Modifier)
+                            .lockRowEdges(first = col == 0, last = col == row.lastIndex)
+                            .focusProperties {
+                                rows.getOrNull(rowIndex - 1)?.let { up = requesters.getValue(it[col]) }
+                                rows.getOrNull(rowIndex + 1)?.let { down = requesters.getValue(it[minOf(col, it.lastIndex)]) }
+                            },
+                        height = 64.dp,
+                        selected = selected,
+                        onClick = { onSelect(mode) },
+                    )
+                }
             }
         }
     }

@@ -15,13 +15,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -36,7 +34,6 @@ import com.xingxuan.tv.data.Abi
 import com.xingxuan.tv.data.AppEntry
 import com.xingxuan.tv.data.formatSize
 import com.xingxuan.tv.install.InstallState
-import kotlinx.coroutines.delay
 
 /**
  * 星选 TV's own update, as a plain tvOS alert: icon, version, size, a few lines of what's new, and two stacked
@@ -46,7 +43,6 @@ import kotlinx.coroutines.delay
 @Composable
 fun UpdateDialog(self: AppEntry, state: InstallState?, onDismiss: () -> Unit) {
     val nav = LocalNav.current
-    val first = remember { FocusRequester() }
     val size = remember(self) { Abi.pick(self.release.assets)?.size }
     val notes = self.release.notes.take(3)
     val progress = when (state) {
@@ -55,7 +51,7 @@ fun UpdateDialog(self: AppEntry, state: InstallState?, onDismiss: () -> Unit) {
         else -> null
     }
 
-    DialogPanel(onDismiss) {
+    DialogPanel(onDismiss) { first, close ->
         Column(Modifier.width(720.dp).padding(horizontal = 16.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Image(
                 painterResource(R.mipmap.ic_launcher), null,
@@ -81,14 +77,13 @@ fun UpdateDialog(self: AppEntry, state: InstallState?, onDismiss: () -> Unit) {
             Column(Modifier.padding(top = 26.dp), verticalArrangement = Arrangement.spacedBy(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 PillButton(primaryLabel(state), Modifier.focusRequester(first), minWidth = 520.dp, height = 76.dp,
                     enabled = state != InstallState.Verifying && state != InstallState.Installing) { nav.primary(self) }
-                PillButton(stringResource(R.string.action_later), minWidth = 520.dp, height = 76.dp, onClick = onDismiss)
+                PillButton(stringResource(R.string.action_later), minWidth = 520.dp, height = 76.dp, onClick = { close(onDismiss) })
             }
             (state as? InstallState.Failed)?.let {
                 Txt(it.message, ts(22, 400, Palette.secondary), Modifier.padding(top = 20.dp), maxLines = 2)
             }
         }
     }
-    LaunchedEffect(Unit) { delay(60); runCatching { first.requestFocus() } }
 }
 
 @Composable

@@ -23,7 +23,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -49,7 +48,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -63,29 +64,37 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorProducer
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
-import com.google.zxing.BarcodeFormat
-import com.google.zxing.EncodeHintType
-import com.google.zxing.qrcode.QRCodeWriter
+import com.xingxuan.tv.R
 import com.xingxuan.tv.data.AppEntry
+import com.xingxuan.tv.data.AppLang
+import com.xingxuan.tv.data.AppLocale
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import com.xingxuan.tv.data.Collection
 import com.xingxuan.tv.data.Featured
 import com.xingxuan.tv.data.formatSize
 import com.xingxuan.tv.install.InstallState
+import kotlin.math.ceil
 
 // ------------------------------------------------------------------ text
 
@@ -150,6 +159,7 @@ fun SectionTitle(title: String, subtitle: String? = null, modifier: Modifier = M
 @Composable
 fun Shelf(
     title: String?, subtitle: String? = null, gap: Dp = 48.dp, topGap: Dp = 30.dp, sparkle: Color? = null,
+    state: LazyListState = rememberLazyListState(), restoreFocus: Boolean = true,
     content: LazyListScope.() -> Unit,
 ) {
     Column(Modifier.fillMaxWidth()) {
@@ -160,7 +170,8 @@ fun Shelf(
         val pad = with(LocalDensity.current) { 120.dp.toPx() }
         CompositionLocalProvider(LocalBringIntoViewSpec provides remember(pad) { RowBringIntoView(pad) }) {
             LazyRow(
-                Modifier.fillMaxWidth().focusRestorer(),
+                Modifier.fillMaxWidth().then(if (restoreFocus) Modifier.focusRestorer() else Modifier),
+                state = state,
                 contentPadding = PaddingValues(horizontal = 120.dp, vertical = 34.dp),
                 horizontalArrangement = Arrangement.spacedBy(gap),
                 content = content,
@@ -291,15 +302,14 @@ fun AppTile(
                     Modifier
                         .align(Alignment.TopStart)
                         .padding(14.dp)
-                        .clip(TileTagShape)
-                        .background(Color(0xA612151C))
+                        .background(Color(0xA612151C), TileTagShape)
                         .padding(horizontal = 10.dp, vertical = 4.dp),
                 ) {
                     Txt(tag, ts(16, 600, Color.White), maxLines = 1)
                 }
             }
             if (badge) {
-                Box(Modifier.align(Alignment.TopEnd).padding(14.dp).size(16.dp).clip(CircleShape).background(Palette.systemBlue))
+                Box(Modifier.align(Alignment.TopEnd).padding(14.dp).size(16.dp).background(Palette.systemBlue, CircleShape))
             }
         }
         // Own layer: when the shelf scrolls or the label slides, only this layer moves — the text isn't re-recorded.
@@ -331,10 +341,9 @@ fun BoxScope.FocusFill(progress: () -> Float, elevation: Dp) {
         Modifier.matchParentSize().graphicsLayer {
             alpha = progress()
             shadowElevation = elevation.toPx()
-            shape = RoundedCornerShape(50); clip = true
+            shape = CircleShape; clip = true
         }
-            .background(Palette.focus)
-            .border(1.2.dp, Palette.honey.copy(alpha = 0.50f), RoundedCornerShape(50)),
+            .background(Palette.focus),
     )
 }
 
@@ -364,8 +373,10 @@ fun PillButton(
     }
     Box(
         modifier
-            .graphicsLayer { val s = 1f + 0.11f * p.value; scaleX = s; scaleY = s }
-            .tvClickable(onFocus = { focused = it; onFocus(it) }, enabled = true, onClick = { if (enabled) onClick() })
+            .tvClickable(
+                scale = { 1f + 0.11f * p.value },
+                onFocus = { focused = it; onFocus(it) }, onClick = { if (enabled) onClick() },
+            )
             .height(height)
             .widthIn(min = maxOf(minWidth, height)),
         contentAlignment = Alignment.Center,
@@ -386,8 +397,7 @@ fun PillButton(
                     .padding(bottom = 5.dp)
                     .width(18.dp)
                     .height(3.dp)
-                    .clip(CircleShape)
-                    .background(Palette.honey),
+                    .background(Palette.honey, CircleShape),
             )
         }
     }
@@ -414,7 +424,7 @@ fun GetButton(state: InstallState?, modifier: Modifier = Modifier, onFocus: (Boo
 
     val focusP = animateFloatAsState(if (focused) 1f else 0f, tween(260, easing = TvEase), label = "getFocus")
     val activeP = animateFloatAsState(if (active) 1f else 0f, tween(320, easing = TvEase), label = "getActive")
-    val width by animateDpAsState(if (active) 336.dp else 260.dp, tween(340, easing = TvEase), label = "getWidth")
+    val width = animateDpAsState(if (active) 336.dp else 260.dp, tween(340, easing = TvEase), label = "getWidth")
 
     // Cache latest download snapshot so the 140ms exit crossfade never flashes 0% on completion/cancel.
     var lastDl by remember { mutableStateOf<InstallState.Downloading?>(null) }
@@ -434,12 +444,6 @@ fun GetButton(state: InstallState?, modifier: Modifier = Modifier, onFocus: (Boo
         }
     }
 
-    val capsuleShape = remember { RoundedCornerShape(50) }
-    val borderColor = when {
-        phase == GetButtonPhase.Verifying -> Palette.indigo.copy(alpha = 0.28f + 0.36f * focusP.value)
-        active -> lerp(Color(0x281A130B), Palette.honey.copy(alpha = 0.78f), focusP.value)
-        else -> Palette.honey.copy(alpha = 0.50f)
-    }
     val idleFg = when {
         !enabled -> Palette.tertiary
         focused -> Palette.onFocus
@@ -448,18 +452,18 @@ fun GetButton(state: InstallState?, modifier: Modifier = Modifier, onFocus: (Boo
 
     Box(
         modifier
-            .graphicsLayer {
-                val s = 1f + 0.075f * focusP.value
-                scaleX = s
-                scaleY = s
-            }
             .tvClickable(
+                scale = { 1f + 0.075f * focusP.value },
                 onFocus = { focused = it; onFocus(it) },
                 enabled = true,
                 onClick = { if (enabled) onClick() },
             )
             .height(80.dp)
-            .width(width),
+            .layout { child, constraints ->
+                val w = constraints.constrainWidth(width.value.roundToPx())
+                val placeable = child.measure(constraints.copy(minWidth = w, maxWidth = w))
+                layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+            },
         contentAlignment = Alignment.Center,
     ) {
         // Capsule shadow + porcelain vessel + clipped liquid fill + crisp glass rim
@@ -467,18 +471,31 @@ fun GetButton(state: InstallState?, modifier: Modifier = Modifier, onFocus: (Boo
             Modifier
                 .matchParentSize()
                 .graphicsLayer {
-                    val a = maxOf(focusP.value, activeP.value)
-                    alpha = a
-                    val idleElev = 18.dp.toPx() * focusP.value
-                    val activeElev = if (Perf.lite) 0f else (6.dp + 16.dp * focusP.value).toPx()
-                    shadowElevation = idleElev + (activeElev - idleElev) * activeP.value
-                    shape = capsuleShape
+                    val lift = focusP.value
+                    val activation = activeP.value
+                    alpha = maxOf(lift, activation)
+                    val idleElev = 18.dp.toPx() * lift
+                    val activeElev = if (Perf.lite) 0f else (6.dp + 16.dp * lift).toPx()
+                    shadowElevation = idleElev + (activeElev - idleElev) * activation
+                    shape = CircleShape
                     clip = true
                 }
-                .background(
-                    if (activeP.value > 0.01f) lerp(Color(0xF5EFEAE0), Palette.focus, focusP.value)
-                    else Palette.focus,
-                ),
+                .drawWithCache {
+                    val stroke = Stroke(ceil(1.6.dp.toPx()))
+                    val inset = stroke.width / 2f
+                    val outline = Size(size.width - stroke.width, size.height - stroke.width)
+                    onDrawWithContent {
+                        val fill = if (activeP.value > 0.01f) {
+                            lerp(Color(0xF5EFEAE0), Palette.focus, focusP.value)
+                        } else Palette.focus
+                        drawRect(fill)
+                        drawContent()
+                        if (active && !focused) {
+                            val rim = if (phase == GetButtonPhase.Verifying) Palette.indigo.copy(alpha = 0.28f) else Color(0x281A130B)
+                            drawRoundRect(rim, Offset(inset, inset), outline, CornerRadius(outline.minDimension / 2f), style = stroke)
+                        }
+                    }
+                },
         ) {
             if (active) {
                 DownloadVesselFill(
@@ -489,11 +506,6 @@ fun GetButton(state: InstallState?, modifier: Modifier = Modifier, onFocus: (Boo
                     modifier = Modifier.matchParentSize(),
                 )
             }
-            Box(
-                Modifier
-                    .matchParentSize()
-                    .border(if (active) 1.6.dp else 1.2.dp, borderColor, capsuleShape),
-            )
         }
 
         // Foreground content with calm phase-level crossfade (never re-triggered by per-byte ticks)
@@ -509,13 +521,13 @@ fun GetButton(state: InstallState?, modifier: Modifier = Modifier, onFocus: (Boo
                 GetButtonPhase.Idle -> {
                     val label = when (state) {
                         is InstallState.Installed -> if (state.update) {
-                            androidx.compose.ui.res.stringResource(com.xingxuan.tv.R.string.action_update)
+                            stringResource(R.string.action_update)
                         } else {
-                            androidx.compose.ui.res.stringResource(com.xingxuan.tv.R.string.action_open)
+                            stringResource(R.string.action_open)
                         }
-                        is InstallState.Incompatible -> androidx.compose.ui.res.stringResource(com.xingxuan.tv.R.string.action_unsupported)
-                        is InstallState.Failed -> androidx.compose.ui.res.stringResource(com.xingxuan.tv.R.string.action_retry)
-                        else -> androidx.compose.ui.res.stringResource(com.xingxuan.tv.R.string.action_get)
+                        is InstallState.Incompatible -> stringResource(R.string.action_unsupported)
+                        is InstallState.Failed -> stringResource(R.string.action_retry)
+                        else -> stringResource(R.string.action_get)
                     }
                     val dot = state is InstallState.Installed && state.update
                     val retry = state is InstallState.Failed
@@ -542,7 +554,7 @@ fun GetButton(state: InstallState?, modifier: Modifier = Modifier, onFocus: (Boo
                             trackColor = Palette.espresso.copy(alpha = 0.14f),
                             size = 28.dp,
                         )
-                        Txt(androidx.compose.ui.res.stringResource(com.xingxuan.tv.R.string.phase_connecting), ts(26, 600, Palette.espresso, tracking = 0.01f), maxLines = 1)
+                        Txt(stringResource(R.string.phase_connecting), ts(26, 600, Palette.espresso, tracking = 0.01f), maxLines = 1)
                     }
                 }
 
@@ -568,7 +580,7 @@ fun GetButton(state: InstallState?, modifier: Modifier = Modifier, onFocus: (Boo
                                 indeterminate = isIndeterminate,
                                 focused = focused,
                             )
-                            Txt(androidx.compose.ui.res.stringResource(com.xingxuan.tv.R.string.phase_downloading), ts(24, 600, Palette.espresso.copy(alpha = 0.90f)), maxLines = 1)
+                            Txt(stringResource(R.string.phase_downloading), ts(24, 600, Palette.espresso.copy(alpha = 0.90f)), maxLines = 1)
                         }
                         Txt(
                             pctText,
@@ -585,7 +597,7 @@ fun GetButton(state: InstallState?, modifier: Modifier = Modifier, onFocus: (Boo
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
                         StarlightVerifyIcon(size = 30.dp)
-                        Txt(androidx.compose.ui.res.stringResource(com.xingxuan.tv.R.string.phase_verifying), ts(25, 600, Color(0xFF1E1B4B)), maxLines = 1)
+                        Txt(stringResource(R.string.phase_verifying), ts(25, 600, Color(0xFF1E1B4B)), maxLines = 1)
                     }
                 }
 
@@ -599,7 +611,7 @@ fun GetButton(state: InstallState?, modifier: Modifier = Modifier, onFocus: (Boo
                             trackColor = Palette.espresso.copy(alpha = 0.16f),
                             size = 28.dp,
                         )
-                        Txt(androidx.compose.ui.res.stringResource(com.xingxuan.tv.R.string.phase_installing), ts(26, 600, Palette.espresso), maxLines = 1)
+                        Txt(stringResource(R.string.phase_installing), ts(26, 600, Palette.espresso), maxLines = 1)
                     }
                 }
             }
@@ -975,7 +987,7 @@ fun CollectionCard(collection: Collection, apps: List<AppEntry>, onClick: () -> 
             }
         }
         Column(Modifier.align(Alignment.BottomStart).padding(start = 48.dp, bottom = 44.dp)) {
-            Txt(androidx.compose.ui.res.stringResource(com.xingxuan.tv.R.string.collection_count, apps.size), ts(22, 500, Color.White.copy(alpha = 0.78f)))
+            Txt(stringResource(R.string.collection_count, apps.size), ts(22, 500, Color.White.copy(alpha = 0.78f)))
             Txt(collection.title, ts(48, 600, Color.White, tracking = -0.01f), Modifier.padding(top = 8.dp))
             Txt(collection.subtitle, ts(24, 400, Color.White.copy(alpha = 0.84f)), Modifier.padding(top = 6.dp))
         }
@@ -1000,41 +1012,46 @@ fun SoftCard(modifier: Modifier, onClick: () -> Unit = {}, content: @Composable 
 @Composable
 fun QrCode(text: String, size: Dp, modifier: Modifier = Modifier) {
     val bmp = remember(text) {
-        val hints = mapOf(EncodeHintType.MARGIN to 1)
-        val m = QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, 0, 0, hints)
+        val m = encodeQrMatrix(text)
         val b = Bitmap.createBitmap(m.width, m.height, Bitmap.Config.RGB_565)
-        for (x in 0 until m.width) for (y in 0 until m.height) b.setPixel(x, y, if (m[x, y]) 0xFF1D1D1F.toInt() else -1)
+        for (x in 0 until m.width) for (y in 0 until m.height) b.setPixel(x, y, if (m[x, y]) android.graphics.Color.BLACK else android.graphics.Color.WHITE)
         b.asImageBitmap()
     }
-    Image(bmp, null, modifier.size(size), contentScale = ContentScale.FillBounds, filterQuality = androidx.compose.ui.graphics.FilterQuality.None)
+    // Integer pixels per module at every TV density, with any leftover space kept white.
+    val side = with(LocalDensity.current) {
+        val pixelsPerModule = (size.roundToPx() / bmp.width).coerceAtLeast(1)
+        (bmp.width * pixelsPerModule).toDp()
+    }
+    Box(modifier.size(size).background(Color.White), contentAlignment = Alignment.Center) {
+        Image(bmp, null, Modifier.size(side), contentScale = ContentScale.FillBounds, filterQuality = FilterQuality.None)
+    }
 }
 
+@Composable
 fun timeAgo(iso: String): String {
     val t = runCatching { java.time.Instant.parse(iso) }.getOrNull() ?: return ""
     val days = java.time.Duration.between(t, java.time.Instant.now()).toDays()
-    if (com.xingxuan.tv.data.AppLocale.isEnglish) {
-        return when {
-            days <= 0 -> "Today"
-            days == 1L -> "Yesterday"
-            days < 30 -> "${days}d ago"
-            days < 365 -> "${days / 30}mo ago"
-            else -> "${days / 365}y ago"
-        }
-    }
     return when {
-        days <= 0 -> "今天"
-        days == 1L -> "昨天"
-        days < 30 -> "$days 天前"
-        days < 365 -> "${days / 30} 个月前"
-        else -> "${days / 365} 年前"
+        days <= 0 -> stringResource(R.string.time_today)
+        days == 1L -> stringResource(R.string.time_yesterday)
+        days < 30 -> stringResource(R.string.time_days_ago, days)
+        days < 60 -> stringResource(R.string.time_month_ago)
+        days < 365 -> stringResource(R.string.time_months_ago, days / 30)
+        days < 730 -> stringResource(R.string.time_year_ago)
+        else -> stringResource(R.string.time_years_ago, days / 365)
     }
 }
 
 fun dateZh(iso: String): String {
     val t = runCatching { java.time.OffsetDateTime.parse(iso) }.getOrNull() ?: return ""
-    if (com.xingxuan.tv.data.AppLocale.isEnglish) {
-        val fmt = java.time.format.DateTimeFormatter.ofPattern("MMM d, yyyy", java.util.Locale.ENGLISH)
-        return t.format(fmt)
+    val lang = AppLocale.activeLang
+    return when (lang) {
+        AppLang.EN -> t.format(DateTimeFormatter.ofPattern("MMM d, yyyy", lang.locale))
+        AppLang.FR -> t.format(DateTimeFormatter.ofPattern("d MMM yyyy", lang.locale))
+        AppLang.ES, AppLang.DE, AppLang.PT, AppLang.RU ->
+            t.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(lang.locale))
+        AppLang.KO -> "${t.year}년 ${t.monthValue}월 ${t.dayOfMonth}일"
+        AppLang.JA -> "${t.year}年${t.monthValue}月${t.dayOfMonth}日"
+        AppLang.ZH_TW, AppLang.ZH_CN -> "${t.year} 年 ${t.monthValue} 月 ${t.dayOfMonth} 日"
     }
-    return "${t.year} 年 ${t.monthValue} 月 ${t.dayOfMonth} 日"
 }

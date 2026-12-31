@@ -1,0 +1,348 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">TVBee Store</string>
+    <string name="brand_suffix">Store</string>
+    <string name="splash_slogan">Apps seleccionadas para la gran pantalla</string>
+
+    <!-- GenTV Home Default Grid (GHCP 1 · DEFAULT_GRID) -->
+    <string name="ghcp_default_title">Descubre las mejores apps para TV</string>
+    <string name="ghcp_lead_title">Cine en casa</string>
+    <string name="ghcp_lead_subtitle">Selección · 12 apps</string>
+    <string name="ghcp_pick_charts_title">Más populares</string>
+    <string name="ghcp_pick_charts_subtitle">Las apps de TV más populares</string>
+    <string name="ghcp_pick_github_title">Código abierto</string>
+    <string name="ghcp_pick_github_subtitle">Apps de TV de código abierto sin anuncios</string>
+    <string name="ghcp_group_quick">Acceso rápido</string>
+    <string name="ghcp_row_search_title">Buscar apps</string>
+    <string name="ghcp_row_search_subtitle">Búsqueda rápida con el teclado</string>
+    <string name="ghcp_row_installed_title">Instaladas y actualizaciones</string>
+    <string name="ghcp_row_installed_subtitle">Buscar actualizaciones de apps</string>
+    <string name="ghcp_row_noads_title">Streaming sin anuncios</string>
+    <string name="ghcp_row_noads_subtitle">Selección de vídeo sin publicidad</string>
+    <string name="ghcp_group_explore">Explorar</string>
+    <string name="ghcp_row_video_title">Vídeo y multimedia</string>
+    <string name="ghcp_row_video_subtitle">Cine · Reproductores</string>
+    <string name="ghcp_row_game_title">Juegos y clásicos</string>
+    <string name="ghcp_row_game_subtitle">Streaming · Emuladores</string>
+    <string name="ghcp_row_tool_title">Herramientas y NAS</string>
+    <string name="ghcp_row_tool_subtitle">Transmisión · Transferencia · NAS</string>
+
+    <!-- Tabs & Categories -->
+    <string name="tab_github">Código abierto</string>
+    <string name="tab_home">Inicio</string>
+    <string name="tab_charts">Listas</string>
+    <string name="tab_video">Vídeo</string>
+    <string name="tab_games">Juegos</string>
+    <string name="tab_tools">Utilidades</string>
+    <string name="tab_family">Familia</string>
+    <string name="tab_search">Buscar</string>
+
+    <string name="cat_github">Código abierto</string>
+    <string name="cat_video">Vídeo y multimedia</string>
+    <string name="cat_game">Juegos y emuladores</string>
+    <string name="cat_tool">Utilidades</string>
+    <string name="cat_family">Familia y hogar</string>
+    <string name="cat_launcher">Pantallas de inicio</string>
+    <string name="cat_screensaver">Salvapantallas</string>
+    <string name="cat_default">Apps</string>
+
+    <!-- Sub-categories -->
+    <string name="sub_vod_main">Vídeo a la carta</string>
+    <string name="sub_theater_player">Cine y reproductores</string>
+    <string name="sub_music_ktv">Música y karaoke</string>
+    <string name="sub_clean_client">Clientes sin anuncios</string>
+    <string name="sub_opera_sports">Ópera, deportes e infantil</string>
+    <string name="sub_cloud_stream">Juego en la nube y streaming</string>
+    <string name="sub_emulator">Emuladores retro</string>
+    <string name="sub_casual_board">Juegos casuales y de mesa</string>
+    <string name="sub_action_rpg">Acción y rol</string>
+    <string name="sub_cast_transfer">Transmisión y archivos</string>
+    <string name="sub_cloud_nas">Nube y NAS</string>
+    <string name="sub_launcher_screen">Inicio y salvapantallas</string>
+    <string name="sub_system_net">Sistema y red</string>
+    <string name="sub_input_office">Navegación, teclado y oficina</string>
+    <string name="sub_commercial">Pantallas comerciales</string>
+    <string name="sub_kids_early">Educación infantil</string>
+    <string name="sub_k12_study">Escuela y ciencia</string>
+    <string name="sub_fitness_dance">Ejercicio y baile</string>
+    <string name="sub_smart_home">Hogar inteligente y fotos</string>
+    <string name="sub_news_finance">Noticias y finanzas</string>
+
+    <!-- Common Actions & Badges -->
+    <string name="action_get">Obtener</string>
+    <string name="action_open">Abrir</string>
+    <string name="action_update">Actualizar</string>
+    <string name="action_update_to">Actualizar a %1$s</string>
+    <string name="action_retry">Reintentar</string>
+    <string name="action_unsupported">No compatible</string>
+    <string name="action_cancel_download">Cancelar descarga</string>
+    <string name="action_view_details">Ver detalles</string>
+    <string name="action_uninstall">Desinstalar</string>
+    <string name="action_source_repo">Código fuente</string>
+    <string name="action_ok">Aceptar</string>
+    <string name="action_cancel">Cancelar</string>
+    <string name="action_later">Más tarde</string>
+    <string name="action_maybe_later">Ahora no</string>
+    <string name="action_more">Más</string>
+    <string name="action_update_all">Actualizar todo</string>
+    <string name="action_update_now">Actualizar ahora</string>
+    <string name="action_enable">Activar</string>
+    <string name="action_disable">Desactivar</string>
+
+    <string name="time_today">Hoy</string>
+    <string name="time_yesterday">Ayer</string>
+    <string name="time_days_ago">Hace %1$d días</string>
+    <string name="time_month_ago">Hace un mes</string>
+    <string name="time_months_ago">Hace %1$d meses</string>
+    <string name="time_year_ago">Hace un año</string>
+    <string name="time_years_ago">Hace %1$d años</string>
+
+    <string name="phase_connecting">Conectando</string>
+    <string name="phase_downloading">Descargando</string>
+    <string name="phase_verifying">Verificando</string>
+    <string name="phase_installing">Instalando</string>
+
+    <string name="badge_opensource">Código abierto</string>
+    <string name="badge_opensource_noads">Sin anuncios</string>
+    <string name="badge_commercial">Pro</string>
+    <string name="badge_installed">Instalada</string>
+    <string name="count_apps">%1$d apps</string>
+    <string name="collection_count">Colección · %1$d apps</string>
+
+    <!-- Discover / Home -->
+    <string name="home_picks_title">Selección editorial</string>
+    <string name="home_picks_subtitle">Apps esenciales de vídeo, música y transmisión para toda la familia</string>
+    <string name="home_github_title">Selección de código abierto</string>
+    <string name="home_github_subtitle">Apps de TV de código abierto sin anuncios · Pulsa izquierda para verlas todas</string>
+    <string name="home_collections_title">Colecciones</string>
+    <string name="home_collections_subtitle">%1$d colecciones para sacar más partido a tu TV</string>
+    <string name="home_charts_title">Acceso a las listas</string>
+    <string name="home_charts_subtitle">Las más populares, por categoría y por estrellas en GitHub · Ver más en Listas</string>
+    <string name="home_hot_title">Tendencias</string>
+    <string name="home_hot_subtitle">Las apps más descargadas para TV</string>
+    <string name="home_recent_title">Actualizaciones recientes</string>
+    <string name="home_recent_subtitle">Las últimas versiones de las apps de la tienda</string>
+    <string name="home_all_categories">Categorías</string>
+    <string name="home_footer">%1$d apps de TV (%2$d de código abierto en GitHub y %3$d de la comunidad) · Los APK de código abierto se descargan de servidores rápidos con verificación SHA-256</string>
+
+    <string name="chart_shortcut_overall">General</string>
+    <string name="chart_shortcut_video">Vídeo</string>
+    <string name="chart_shortcut_music">Música y karaoke</string>
+    <string name="chart_shortcut_tool">Utilidades</string>
+    <string name="chart_shortcut_github">Estrellas de GitHub</string>
+
+    <!-- GitHub Featured & Sub-category Tabs -->
+    <string name="gh_subtitle">%1$d apps de Android TV de código abierto sin anuncios · Descarga rápida y verificación SHA-256</string>
+    <string name="gh_filter_all">Todas (%1$d)</string>
+    <string name="gh_filter_clean">Vídeo sin anuncios</string>
+    <string name="gh_filter_theater">Cine en casa</string>
+    <string name="gh_filter_game">Streaming y retro</string>
+    <string name="gh_filter_tool">Herramientas</string>
+    <string name="gh_filter_launcher">Inicio y fondos</string>
+    <string name="gh_filter_stars">Más estrellas</string>
+    <string name="sub_filter_all">Todas (%1$d)</string>
+
+    <!-- Charts -->
+    <string name="chart_overall_label">General</string>
+    <string name="chart_overall_title">Las mejores apps para TV</string>
+    <string name="chart_overall_subtitle">Clasificación según popularidad y descargas en TV</string>
+    <string name="chart_video_label">Vídeo</string>
+    <string name="chart_video_title">Lo mejor de vídeo y cine</string>
+    <string name="chart_video_subtitle">Las apps de streaming y los reproductores más populares</string>
+    <string name="chart_music_label">Música y karaoke</string>
+    <string name="chart_music_title">Lo mejor de música y karaoke</string>
+    <string name="chart_music_subtitle">Música de alta fidelidad y karaoke en casa</string>
+    <string name="chart_game_label">Juegos</string>
+    <string name="chart_game_title">Los mejores juegos para TV</string>
+    <string name="chart_game_subtitle">Juegos en la nube, emuladores retro y juegos casuales</string>
+    <string name="chart_tool_label">Utilidades</string>
+    <string name="chart_tool_title">Lo mejor de utilidades y NAS</string>
+    <string name="chart_tool_subtitle">Nube privada, transmisión, transferencia de archivos y utilidades</string>
+    <string name="chart_github_label">Estrellas de GitHub</string>
+    <string name="chart_github_title">Código abierto en GitHub</string>
+    <string name="chart_github_subtitle">Proyectos de código abierto para Android TV con más estrellas</string>
+    <string name="chart_more_ranked">Más apps de la lista</string>
+    <string name="chart_downloaded_caption">%1$s · %2$s descargas</string>
+
+    <!-- Detail Screen -->
+    <string name="detail_preview">Vista previa</string>
+    <string name="detail_about">Acerca de</string>
+    <string name="detail_whats_new">Novedades</string>
+    <string name="detail_no_notes">No hay notas para esta versión.</string>
+    <string name="detail_full_notes">Ver todas las novedades</string>
+    <string name="detail_similar">También te puede gustar</string>
+    <string name="detail_connecting">Estableciendo una conexión rápida…</string>
+    <string name="detail_downloaded_bytes">Descargado: %1$s</string>
+    <string name="detail_press_ok_cancel">Pulsa OK para cancelar</string>
+    <string name="detail_verifying">Verificando la integridad del paquete…</string>
+    <string name="detail_install_hint">En el instalador del sistema, selecciona «Instalar» y pulsa OK</string>
+    <string name="detail_installed_update">Versión instalada: %1$s · Nueva: %2$s</string>
+    <string name="detail_installed_ver">Versión instalada: %1$s</string>
+    <string name="detail_mirror_source">Descarga rápida · SHA-256 verificado</string>
+    <string name="detail_github_source">De GitHub Releases</string>
+    <string name="detail_web_source">Fuente de la comunidad</string>
+
+    <string name="info_downloads">Descargas</string>
+    <string name="info_recent_7d">7 días +%1$s</string>
+    <string name="info_total_downloads">Total histórico</string>
+    <string name="info_github_stars">Estrellas de GitHub</string>
+    <string name="info_opensource_stars">Código abierto</string>
+    <string name="info_version">Versión</string>
+    <string name="info_size">Tamaño</string>
+    <string name="info_device_unsupported">No compatible</string>
+    <string name="info_size_on_download">Al descargar</string>
+    <string name="info_category">Categoría</string>
+    <string name="info_language">Idioma</string>
+    <string name="info_lang_default">Chino</string>
+    <string name="info_lang_note">Idioma de la interfaz</string>
+    <string name="info_compat">Uso en TV</string>
+    <string name="info_compat_bigscreen">Pantalla grande</string>
+    <string name="info_compat_tv">Nativa para TV</string>
+    <string name="info_compat_note">Con mando</string>
+    <string name="info_license">Licencia</string>
+    <string name="info_license_undeclared">Sin declarar</string>
+    <string name="info_license_other">Otra</string>
+    <string name="info_license_see_repo">Ver repositorio</string>
+    <string name="info_license_oss">Código abierto</string>
+
+    <string name="support_section">Compatibilidad</string>
+    <string name="support_gamepad_title">Mando de juego</string>
+    <string name="support_gamepad_desc">Mandos Bluetooth o USB</string>
+    <string name="support_remote_title">Mando de TV</string>
+    <string name="support_remote_desc">Navegación completa con las flechas y OK</string>
+    <string name="support_keyboard_title">Teclado y ratón</string>
+    <string name="support_keyboard_desc">Admite teclado y ratón externos</string>
+    <string name="support_voice_title">Voz</string>
+    <string name="support_voice_desc">Búsqueda por voz con el mando de TV</string>
+    <string name="support_no_tv_icon_title">Sin icono en el inicio de la TV</string>
+    <string name="support_no_tv_icon_desc">Abre la app desde TVBee Store o desde Ajustes → Apps</string>
+
+    <string name="info_grid_title">Información</string>
+    <string name="info_repo">Repositorio</string>
+    <string name="info_package">Nombre del paquete</string>
+    <string name="info_package_auto">Se detecta al instalar</string>
+    <string name="info_forks_issues">Bifurcaciones / Incidencias</string>
+    <string name="info_forks_issues_val">%1$s · %2$d abiertas</string>
+    <string name="info_last_commit">Último commit</string>
+    <string name="info_apk">Archivo APK</string>
+    <string name="info_no_compatible_apk">No hay un APK compatible con este dispositivo</string>
+    <string name="info_integrity">Integridad</string>
+    <string name="info_integrity_sha256">El código SHA-256 se verifica automáticamente tras la descarga</string>
+    <string name="info_integrity_none">Sin código de verificación</string>
+    <string name="info_channel">Canal</string>
+    <string name="info_channel_pre">Versión preliminar (solo beta)</string>
+    <string name="info_channel_stable">Estable</string>
+    <string name="info_dev_lang">Lenguaje</string>
+    <string name="info_min_sdk">Sistema mínimo</string>
+    <string name="info_source">Fuente</string>
+    <string name="info_category_path">Categoría</string>
+    <string name="info_updated_at">Última actualización</string>
+    <string name="info_app_version">Versión</string>
+    <string name="info_install_method">Método de instalación</string>
+    <string name="info_install_method_val">Descarga directa e instalación mediante el instalador del sistema</string>
+
+    <!-- Search Screen -->
+    <string name="search_placeholder">Escribe letras o iniciales para buscar apps</string>
+    <string name="search_trending_title">Búsquedas populares</string>
+    <string name="search_trending_subtitle">Busca por nombre, palabras en inglés o iniciales en pinyin</string>
+    <string name="search_results_title">Resultados</string>
+    <string name="search_no_results">No hay resultados para «%1$s»</string>
+    <string name="search_results_count">«%1$s» · %2$d apps</string>
+    <string name="key_space">Espacio</string>
+    <string name="key_clear">Borrar</string>
+    <string name="trend_iqiyi">iQIYI</string>
+    <string name="trend_tencent">Tencent</string>
+    <string name="trend_bilibili">Bilibili</string>
+    <string name="trend_nas">NAS / Nube</string>
+    <string name="trend_cast">Transmitir</string>
+    <string name="trend_kids">Infantil</string>
+    <string name="trend_github">GitHub</string>
+
+    <!-- Installed & Settings -->
+    <string name="installed_title">Instaladas y actualizaciones</string>
+    <string name="installed_empty">Aún no has instalado apps desde TVBee Store</string>
+    <string name="installed_summary_all_latest">%1$d instaladas · Todas al día</string>
+    <string name="installed_summary_updates">%1$d instaladas · %2$d actualizaciones disponibles</string>
+    <string name="installed_can_update">Actualizar a %1$s</string>
+    <string name="settings_language_title">Idioma de la interfaz</string>
+    <string name="settings_language_desc">Por defecto se usa el idioma de la TV. Aquí puedes elegir otro idioma para la interfaz.</string>
+    <string name="lang_system">Del sistema</string>
+    <string name="lang_zh">简体中文</string>
+    <string name="lang_zh_tw">繁體中文</string>
+    <string name="lang_en">English</string>
+    <string name="lang_ja">日本語</string>
+    <string name="lang_ko">한국어</string>
+    <string name="lang_fr">Français</string>
+    <string name="lang_es">Español</string>
+    <string name="lang_de">Deutsch</string>
+    <string name="lang_pt">Português</string>
+    <string name="lang_ru">Русский</string>
+    <string name="settings_analytics_title">Estadísticas anónimas</string>
+    <string name="settings_analytics_desc">Se recopilan datos anónimos sobre visitas, descargas, instalaciones y fallos para elaborar las listas y mejorar las recomendaciones. Solo se usan identificadores aleatorios, sin datos personales. Al desactivar esta opción, el envío de datos se detiene de inmediato.</string>
+    <string name="toast_analytics_on">Estadísticas anónimas activadas</string>
+    <string name="toast_analytics_off">Estadísticas anónimas desactivadas</string>
+    <string name="settings_footer_note">Los APK de código abierto se distribuyen mediante servidores espejo y se verifican con SHA-256. Mantén pulsado OK sobre una app para abrirla, actualizarla o desinstalarla.</string>
+    <string name="settings_version_latest">TVBee Store v%1$s · Al día</string>
+    <string name="settings_version">TVBee Store v%1$s</string>
+
+    <!-- Self Update Card & Dialog -->
+    <string name="self_update_card_title">TVBee Store %1$s disponible</string>
+    <string name="self_update_card_hint">Versión actual: v%1$s · Cuando termine el instalador del sistema, selecciona «Abrir» para volver</string>
+    <string name="self_update_current_ver">Versión actual: v%1$s</string>
+    <string name="self_update_connecting">Conectando con el servidor…</string>
+    <string name="self_update_downloading_total">Descargando %1$s / %2$s · Vuelve a pulsar para cancelar</string>
+    <string name="self_update_downloading_bytes">Descargando %1$s · Vuelve a pulsar para cancelar</string>
+    <string name="self_update_verifying">Verificando el paquete…</string>
+    <string name="self_update_installing">Abriendo el instalador del sistema…</string>
+    <string name="update_dialog_title">TVBee Store %1$s</string>
+    <string name="update_dialog_new_version">Nueva versión</string>
+    <string name="update_btn_downloading_indet">Descargando… · Pulsa para cancelar</string>
+    <string name="update_btn_downloading_pct">Descargando %1$d%% · Pulsa para cancelar</string>
+    <string name="update_btn_verifying">Verificando…</string>
+    <string name="update_btn_installing">Instalando…</string>
+
+    <!-- Dialogs & Toasts -->
+    <string name="toast_cannot_open">No se puede abrir en este dispositivo</string>
+    <string name="toast_allow_unknown_in_settings">Permite instalar apps desconocidas en los ajustes del sistema</string>
+    <string name="qr_scan_github">Escanea el código con el móvil para ver el repositorio</string>
+    <string name="qr_scan_source">Escanea el código con el móvil para ver la página de origen de la app</string>
+
+    <!-- Submit an app -->
+    <string name="submit_app">Enviar app</string>
+    <string name="submit_badge">Comunidad</string>
+    <string name="submit_title">Escanea para enviar una app</string>
+    <string name="submit_subtitle">¿No encuentras una app de TV? Escanea el código para sugerirla o solicitar su publicación.</string>
+    <string name="submit_step_scan">Escanea el código con WeChat o la cámara.</string>
+    <string name="submit_step_details">Indica el nombre o un enlace al APK o a GitHub.</string>
+    <string name="submit_step_review">Se publicará si pasa el control de seguridad.</string>
+    <string name="submit_confirm">Entendido</string>
+    <string name="submit_back_hint">Pulsa Atrás para cerrar</string>
+
+    <string name="perm_dialog_title">Permitir la instalación de apps</string>
+    <string name="perm_dialog_direct">Antes de instalar apps, permite que TVBee Store instale apps desconocidas. Activa la opción y pulsa Atrás para volver.</string>
+    <string name="perm_dialog_indirect">En los ajustes de seguridad del sistema, activa «Instalar apps desconocidas». Si ya está activado, selecciona «Continuar».</string>
+    <string name="perm_btn_continue">Continuar</string>
+    <string name="perm_btn_settings">Ajustes</string>
+    <string name="exit_dialog_title">Salir de TVBee Store</string>
+    <string name="exit_dialog_message">¿Seguro que quieres salir?</string>
+    <string name="exit_dialog_message_downloading">Hay una descarga en curso. Si sales, se interrumpirá.</string>
+    <string name="exit_btn_confirm">Salir</string>
+    <string name="exit_btn_stay">Quedarme</string>
+
+    <!-- Install Manager Messages -->
+    <string name="install_unsupported_device">Este dispositivo no es compatible</string>
+    <string name="install_failed">Error de instalación</string>
+    <string name="install_server_unreachable">No se pudo conectar con el servidor de descargas. Comprueba la red e inténtalo de nuevo.</string>
+    <string name="install_sha256_mismatch">Error de verificación: el SHA-256 del APK no coincide</string>
+    <string name="install_save_failed">No se pudo guardar el archivo APK</string>
+    <string name="install_download_incomplete">Descarga incompleta</string>
+    <string name="install_apk_corrupt">El archivo APK está dañado</string>
+    <string name="install_downgrade_blocked">Ya hay una versión más reciente instalada (%1$s)</string>
+    <string name="install_sig_conflict_local">La firma no coincide con la de la versión instalada. Desinstala la versión anterior primero.</string>
+    <string name="install_system_unavailable">El instalador del sistema no está disponible</string>
+    <string name="install_confirm_unavailable">No se pudo mostrar la confirmación de instalación. Vuelve a intentarlo.</string>
+    <string name="install_success_toast">Se ha instalado %1$s</string>
+    <string name="install_sig_conflict">La firma no coincide con la de la app instalada. Desinstala la versión anterior primero.</string>
+    <string name="install_incompatible_version">Esta versión no es compatible con el dispositivo</string>
+    <string name="install_no_storage">No hay suficiente espacio de almacenamiento</string>
+</resources>

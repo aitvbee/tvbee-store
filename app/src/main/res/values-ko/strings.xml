@@ -1,0 +1,348 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">TVBee 스토어</string>
+    <string name="brand_suffix">스토어</string>
+    <string name="splash_slogan">대화면 TV를 위한 엄선된 앱 마켓</string>
+
+    <!-- GenTV Home Default Grid -->
+    <string name="ghcp_default_title">대화면 추천 앱</string>
+    <string name="ghcp_lead_title">홈 시어터 구축</string>
+    <string name="ghcp_lead_subtitle">추천 컬렉션 · 12개 앱</string>
+    <string name="ghcp_pick_charts_title">인기 차트</string>
+    <string name="ghcp_pick_charts_subtitle">가장 인기 있는 TV 앱</string>
+    <string name="ghcp_pick_github_title">오픈소스 추천</string>
+    <string name="ghcp_pick_github_subtitle">광고 없는 오픈소스 TV 앱</string>
+    <string name="ghcp_group_quick">빠른 실행</string>
+    <string name="ghcp_row_search_title">앱 검색</string>
+    <string name="ghcp_row_search_subtitle">빠른 키보드 검색</string>
+    <string name="ghcp_row_installed_title">설치됨 및 업데이트</string>
+    <string name="ghcp_row_installed_subtitle">앱 업데이트 확인</string>
+    <string name="ghcp_row_noads_title">광고 없는 시청</string>
+    <string name="ghcp_row_noads_subtitle">깔끔한 미디어 모음</string>
+    <string name="ghcp_group_explore">카테고리 탐색</string>
+    <string name="ghcp_row_video_title">동영상 · 미디어</string>
+    <string name="ghcp_row_video_subtitle">시어터 · 플레이어</string>
+    <string name="ghcp_row_game_title">게임 · 에뮬레이터</string>
+    <string name="ghcp_row_game_subtitle">스트리밍 · 레트로</string>
+    <string name="ghcp_row_tool_title">유틸리티 · NAS</string>
+    <string name="ghcp_row_tool_subtitle">미러링 · 전송 · NAS</string>
+
+    <!-- Tabs & Categories -->
+    <string name="tab_github">오픈소스</string>
+    <string name="tab_home">홈</string>
+    <string name="tab_charts">차트</string>
+    <string name="tab_video">동영상</string>
+    <string name="tab_games">게임</string>
+    <string name="tab_tools">도구</string>
+    <string name="tab_family">가족</string>
+    <string name="tab_search">검색</string>
+
+    <string name="cat_github">오픈소스</string>
+    <string name="cat_video">동영상 · 미디어</string>
+    <string name="cat_game">게임 · 에뮬레이터</string>
+    <string name="cat_tool">유틸리티</string>
+    <string name="cat_family">가족 · 라이프</string>
+    <string name="cat_launcher">TV 런처</string>
+    <string name="cat_screensaver">화면 보호기</string>
+    <string name="cat_default">앱</string>
+
+    <!-- Sub-categories -->
+    <string name="sub_vod_main">인기 OTT</string>
+    <string name="sub_theater_player">시어터 · 플레이어</string>
+    <string name="sub_music_ktv">음악 · 노래방</string>
+    <string name="sub_clean_client">클린 클라이언트</string>
+    <string name="sub_opera_sports">스포츠 · 키즈</string>
+    <string name="sub_cloud_stream">클라우드 · 스트리밍</string>
+    <string name="sub_emulator">레트로 에뮬레이터</string>
+    <string name="sub_casual_board">캐주얼 · 보드</string>
+    <string name="sub_action_rpg">액션 · RPG</string>
+    <string name="sub_cast_transfer">미러링 · 파일 전송</string>
+    <string name="sub_cloud_nas">클라우드 · NAS</string>
+    <string name="sub_launcher_screen">런처 · 화면 보호기</string>
+    <string name="sub_system_net">시스템 · 네트워크</string>
+    <string name="sub_input_office">브라우저 · 입력기 · 오피스</string>
+    <string name="sub_commercial">상업용 사이니지</string>
+    <string name="sub_kids_early">유아 교육</string>
+    <string name="sub_k12_study">학습 · 과학</string>
+    <string name="sub_fitness_dance">피트니스 · 댄스</string>
+    <string name="sub_smart_home">스마트 홈 · 사진</string>
+    <string name="sub_news_finance">뉴스 · 금융</string>
+
+    <!-- Common Actions & Badges -->
+    <string name="action_get">받기</string>
+    <string name="action_open">열기</string>
+    <string name="action_update">업데이트</string>
+    <string name="action_update_to">%1$s(으)로 업데이트</string>
+    <string name="action_retry">다시 시도</string>
+    <string name="action_unsupported">미지원</string>
+    <string name="action_cancel_download">다운로드 취소</string>
+    <string name="action_view_details">상세 보기</string>
+    <string name="action_uninstall">제거</string>
+    <string name="action_source_repo">소스 저장소</string>
+    <string name="action_ok">확인</string>
+    <string name="action_cancel">취소</string>
+    <string name="action_later">나중에</string>
+    <string name="action_maybe_later">다음에</string>
+    <string name="action_more">더 보기</string>
+    <string name="action_update_all">모두 업데이트</string>
+    <string name="action_update_now">지금 업데이트</string>
+    <string name="action_enable">켜기</string>
+    <string name="action_disable">끄기</string>
+
+    <string name="time_today">오늘</string>
+    <string name="time_yesterday">어제</string>
+    <string name="time_days_ago">%1$d일 전</string>
+    <string name="time_month_ago">1개월 전</string>
+    <string name="time_months_ago">%1$d개월 전</string>
+    <string name="time_year_ago">1년 전</string>
+    <string name="time_years_ago">%1$d년 전</string>
+
+    <string name="phase_connecting">연결 중</string>
+    <string name="phase_downloading">다운로드 중</string>
+    <string name="phase_verifying">검증 중</string>
+    <string name="phase_installing">설치 중</string>
+
+    <string name="badge_opensource">오픈소스</string>
+    <string name="badge_opensource_noads">광고 없음</string>
+    <string name="badge_commercial">상업용</string>
+    <string name="badge_installed">설치됨</string>
+    <string name="count_apps">%1$d개</string>
+    <string name="collection_count">컬렉션 · %1$d개</string>
+
+    <!-- Discover / Home -->
+    <string name="home_picks_title">에디터 추천</string>
+    <string name="home_picks_subtitle">영상, 음악, 미러링, 가족용 필수 TV 앱 엄선</string>
+    <string name="home_github_title">오픈소스 추천</string>
+    <string name="home_github_subtitle">광고 없는 오픈소스 TV 앱 · 왼쪽 키로 전체 보기</string>
+    <string name="home_collections_title">테마 컬렉션</string>
+    <string name="home_collections_subtitle">%1$d개 테마 패키지로 한 번에 설치</string>
+    <string name="home_charts_title">인기 차트 바로가기</string>
+    <string name="home_charts_subtitle">종합 인기, 카테고리별 순위 및 GitHub 스타 차트</string>
+    <string name="home_hot_title">지금 인기 있는 앱</string>
+    <string name="home_hot_subtitle">대화면에서 가장 많이 설치된 앱 순위</string>
+    <string name="home_recent_title">최근 업데이트</string>
+    <string name="home_recent_subtitle">최신 버전을 빠르게 동기화합니다</string>
+    <string name="home_all_categories">전체 카테고리</string>
+    <string name="home_footer">총 %1$d개 TV 앱 수록 (GitHub 오픈소스 %2$d개 · 커뮤니티 수집 %3$d개) · 고속 미러 및 SHA-256 자동 검증</string>
+
+    <string name="chart_shortcut_overall">종합 차트</string>
+    <string name="chart_shortcut_video">동영상 차트</string>
+    <string name="chart_shortcut_music">음악 · 노래방</string>
+    <string name="chart_shortcut_tool">도구 차트</string>
+    <string name="chart_shortcut_github">GitHub 스타</string>
+
+    <!-- GitHub Featured & Sub-category Tabs -->
+    <string name="gh_subtitle">광고 없는 오픈소스 Android TV 앱 %1$d개 · 고속 미러 및 SHA-256 검증</string>
+    <string name="gh_filter_all">전체 (%1$d)</string>
+    <string name="gh_filter_clean">광고 없는 영상</string>
+    <string name="gh_filter_theater">홈 시어터</string>
+    <string name="gh_filter_game">게임 · 에뮬</string>
+    <string name="gh_filter_tool">유틸리티</string>
+    <string name="gh_filter_launcher">런처 · 배경</string>
+    <string name="gh_filter_stars">스타 순위</string>
+    <string name="sub_filter_all">전체 (%1$d)</string>
+
+    <!-- Charts -->
+    <string name="chart_overall_label">종합</string>
+    <string name="chart_overall_title">전체 인기 차트</string>
+    <string name="chart_overall_subtitle">대화면 인기와 다운로드 수 기반 종합 순위</string>
+    <string name="chart_video_label">동영상</string>
+    <string name="chart_video_title">동영상 · 시어터 차트</string>
+    <string name="chart_video_subtitle">인기 스트리밍 및 미디어 플레이어</string>
+    <string name="chart_music_label">음악</string>
+    <string name="chart_music_title">음악 · 노래방 차트</string>
+    <string name="chart_music_subtitle">고음질 음악과 거실 노래방 인기 앱</string>
+    <string name="chart_game_label">게임</string>
+    <string name="chart_game_title">TV 게임 인기 차트</string>
+    <string name="chart_game_subtitle">클라우드 게임, 레트로 에뮬 및 캐주얼</string>
+    <string name="chart_tool_label">도구</string>
+    <string name="chart_tool_title">유틸리티 · NAS 차트</string>
+    <string name="chart_tool_subtitle">프라이빗 클라우드, 미러링, 파일 전송 도구</string>
+    <string name="chart_github_label">GitHub</string>
+    <string name="chart_github_title">GitHub 오픈소스 스타 차트</string>
+    <string name="chart_github_subtitle">가장 많은 스타를 받은 Android TV 오픈소스</string>
+    <string name="chart_more_ranked">더 많은 순위</string>
+    <string name="chart_downloaded_caption">%1$s · %2$s회 다운로드</string>
+
+    <!-- Detail Screen -->
+    <string name="detail_preview">미리 보기</string>
+    <string name="detail_about">앱 소개</string>
+    <string name="detail_whats_new">새로운 기능</string>
+    <string name="detail_no_notes">이 버전의 업데이트 내역이 없습니다.</string>
+    <string name="detail_full_notes">전체 업데이트 내역</string>
+    <string name="detail_similar">추천 관련 앱</string>
+    <string name="detail_connecting">고속 서버 연결 중…</string>
+    <string name="detail_downloaded_bytes">%1$s 다운로드됨</string>
+    <string name="detail_press_ok_cancel">확인 키로 취소</string>
+    <string name="detail_verifying">패키지 무결성 검증 중…</string>
+    <string name="detail_install_hint">시스템 설치 화면에서 \"설치\"를 선택하고 확인 키를 누르세요</string>
+    <string name="detail_installed_update">설치됨 %1$s · 새 버전 %2$s</string>
+    <string name="detail_installed_ver">설치됨 %1$s</string>
+    <string name="detail_mirror_source">고속 미러 · SHA-256 검증</string>
+    <string name="detail_github_source">GitHub Releases 출처</string>
+    <string name="detail_web_source">커뮤니티 수록</string>
+
+    <string name="info_downloads">다운로드</string>
+    <string name="info_recent_7d">최근 7일 +%1$s</string>
+    <string name="info_total_downloads">누적</string>
+    <string name="info_github_stars">GitHub Star</string>
+    <string name="info_opensource_stars">오픈소스</string>
+    <string name="info_version">버전</string>
+    <string name="info_size">크기</string>
+    <string name="info_device_unsupported">기기 미지원</string>
+    <string name="info_size_on_download">다운로드 시 확인</string>
+    <string name="info_category">카테고리</string>
+    <string name="info_language">언어</string>
+    <string name="info_lang_default">중국어</string>
+    <string name="info_lang_note">UI 언어</string>
+    <string name="info_compat">TV 지원</string>
+    <string name="info_compat_bigscreen">대화면 호환</string>
+    <string name="info_compat_tv">TV 전용</string>
+    <string name="info_compat_note">리모컨 지원</string>
+    <string name="info_license">라이선스</string>
+    <string name="info_license_undeclared">미명시</string>
+    <string name="info_license_other">기타</string>
+    <string name="info_license_see_repo">저장소 참조</string>
+    <string name="info_license_oss">오픈소스</string>
+
+    <string name="support_section">지원 입력</string>
+    <string name="support_gamepad_title">게임패드</string>
+    <string name="support_gamepad_desc">블루투스 또는 USB 컨트롤러</string>
+    <string name="support_remote_title">TV 리모컨</string>
+    <string name="support_remote_desc">방향키와 확인 키로 간편 조작</string>
+    <string name="support_keyboard_title">키보드 및 마우스</string>
+    <string name="support_keyboard_desc">외장 키보드·마우스 연결 지원</string>
+    <string name="support_voice_title">음성 검색</string>
+    <string name="support_voice_desc">리모컨 음성 입력 지원</string>
+    <string name="support_no_tv_icon_title">TV 홈 아이콘 없음</string>
+    <string name="support_no_tv_icon_desc">TVBee 스토어 또는 시스템 설정 → 앱에서 실행하세요</string>
+
+    <string name="info_grid_title">상세 정보</string>
+    <string name="info_repo">저장소</string>
+    <string name="info_package">패키지</string>
+    <string name="info_package_auto">설치 시 자동 인식</string>
+    <string name="info_forks_issues">Forks / Issues</string>
+    <string name="info_forks_issues_val">%1$s · 열림 %2$d개</string>
+    <string name="info_last_commit">최근 커밋</string>
+    <string name="info_apk">설치 파일</string>
+    <string name="info_no_compatible_apk">이 기기와 호환되는 APK가 없습니다</string>
+    <string name="info_integrity">무결성 검증</string>
+    <string name="info_integrity_sha256">다운로드 후 SHA-256 체크섬 자동 검증</string>
+    <string name="info_integrity_none">체크섬 미제공</string>
+    <string name="info_channel">배포 채널</string>
+    <string name="info_channel_pre">프리릴리스 (베타)</string>
+    <string name="info_channel_stable">정식 버전</string>
+    <string name="info_dev_lang">개발 언어</string>
+    <string name="info_min_sdk">최소 OS</string>
+    <string name="info_source">출처</string>
+    <string name="info_category_path">카테고리</string>
+    <string name="info_updated_at">업데이트</string>
+    <string name="info_app_version">앱 버전</string>
+    <string name="info_install_method">설치 방식</string>
+    <string name="info_install_method_val">직접 다운로드 후 시스템 설치 관리자 실행</string>
+
+    <!-- Search Screen -->
+    <string name="search_placeholder">영문 또는 키워드를 입력해 앱 검색</string>
+    <string name="search_trending_title">인기 검색어</string>
+    <string name="search_trending_subtitle">앱 이름, 영문 키워드 및 초성으로 검색할 수 있습니다</string>
+    <string name="search_results_title">검색 결과</string>
+    <string name="search_no_results">“%1$s” 검색 결과가 없습니다</string>
+    <string name="search_results_count">“%1$s” · %2$d개 앱</string>
+    <string name="key_space">공백</string>
+    <string name="key_clear">지우기</string>
+    <string name="trend_iqiyi">iQIYI</string>
+    <string name="trend_tencent">Tencent</string>
+    <string name="trend_bilibili">Bilibili</string>
+    <string name="trend_nas">NAS/클라우드</string>
+    <string name="trend_cast">미러링</string>
+    <string name="trend_kids">키즈</string>
+    <string name="trend_github">GitHub 오픈소스</string>
+
+    <!-- Installed & Settings -->
+    <string name="installed_title">설치됨 및 업데이트</string>
+    <string name="installed_empty">TVBee 스토어로 설치한 앱이 아직 없습니다</string>
+    <string name="installed_summary_all_latest">%1$d개 설치됨 · 모두 최신 버전</string>
+    <string name="installed_summary_updates">%1$d개 설치됨 · %2$d개 업데이트 가능</string>
+    <string name="installed_can_update">%1$s 업데이트 가능</string>
+    <string name="settings_language_title">언어 설정</string>
+    <string name="settings_language_desc">기본값은 TV 시스템 언어를 따르며, 여기서 원하는 언어로 전환할 수 있습니다.</string>
+    <string name="lang_system">시스템 기본값</string>
+    <string name="lang_zh">简体中文</string>
+    <string name="lang_zh_tw">繁體中文</string>
+    <string name="lang_en">English</string>
+    <string name="lang_ja">日本語</string>
+    <string name="lang_ko">한국어</string>
+    <string name="lang_fr">Français</string>
+    <string name="lang_es">Español</string>
+    <string name="lang_de">Deutsch</string>
+    <string name="lang_pt">Português</string>
+    <string name="lang_ru">Русский</string>
+    <string name="settings_analytics_title">익명 통계</string>
+    <string name="settings_analytics_desc">차트 집계와 품질 개선을 위해 익명 조회수, 다운로드 수 및 충돌 로그만 수집합니다. 개인정보는 포함되지 않으며 끄면 즉시 중단됩니다.</string>
+    <string name="toast_analytics_on">익명 통계를 켰습니다</string>
+    <string name="toast_analytics_off">익명 통계를 껐습니다</string>
+    <string name="settings_footer_note">오픈소스 APK는 고속 미러와 SHA-256 검증을 거쳐 제공됩니다. 앱 카드에서 확인 키를 길게 누르면 빠른 메뉴가 열립니다.</string>
+    <string name="settings_version_latest">TVBee 스토어 v%1$s · 최신 버전</string>
+    <string name="settings_version">TVBee 스토어 v%1$s</string>
+
+    <!-- Self Update Card & Dialog -->
+    <string name="self_update_card_title">TVBee 스토어 %1$s 업데이트 가능</string>
+    <string name="self_update_card_hint">현재 v%1$s · 시스템 설치 완료 후 \"열기\"를 선택해 돌아오세요</string>
+    <string name="self_update_current_ver">현재 v%1$s</string>
+    <string name="self_update_connecting">서버 연결 중…</string>
+    <string name="self_update_downloading_total">다운로드 중 %1$s / %2$s · 다시 누르면 취소</string>
+    <string name="self_update_downloading_bytes">다운로드 중 %1$s · 다시 누르면 취소</string>
+    <string name="self_update_verifying">패키지 검증 중…</string>
+    <string name="self_update_installing">시스템 설치 화면 여는 중…</string>
+    <string name="update_dialog_title">TVBee 스토어 %1$s</string>
+    <string name="update_dialog_new_version">새 버전</string>
+    <string name="update_btn_downloading_indet">다운로드 중… · 눌러서 취소</string>
+    <string name="update_btn_downloading_pct">다운로드 중 %1$d%% · 눌러서 취소</string>
+    <string name="update_btn_verifying">검증 중…</string>
+    <string name="update_btn_installing">설치 중…</string>
+
+    <!-- Dialogs & Toasts -->
+    <string name="toast_cannot_open">이 기기에서 열 수 없습니다</string>
+    <string name="toast_allow_unknown_in_settings">시스템 설정에서 알 수 없는 앱 설치를 허용해 주세요</string>
+    <string name="qr_scan_github">휴대폰으로 스캔해 소스 저장소 보기</string>
+    <string name="qr_scan_source">휴대폰으로 스캔해 앱 출처 페이지 보기</string>
+
+    <!-- Submit an app -->
+    <string name="submit_app">앱 제안</string>
+    <string name="submit_badge">커뮤니티 참여</string>
+    <string name="submit_title">스캔하여 앱 제안하기</string>
+    <string name="submit_subtitle">찾는 TV 앱이 없나요? 휴대폰으로 스캔해 앱을 추천하거나 등록을 요청하세요.</string>
+    <string name="submit_step_scan">위챗이나 카메라로 코드를 스캔하세요.</string>
+    <string name="submit_step_details">앱 이름이나 APK 또는 GitHub 링크를 입력하세요.</string>
+    <string name="submit_step_review">보안 검사를 통과하면 스토어에 등록됩니다.</string>
+    <string name="submit_confirm">확인</string>
+    <string name="submit_back_hint">뒤로 가기 버튼으로 닫기</string>
+
+    <string name="perm_dialog_title">앱 설치 허용</string>
+    <string name="perm_dialog_direct">앱을 설치하려면 TVBee 스토어에 \"알 수 없는 앱 설치\" 권한을 허용해야 합니다. 설정 후 뒤로가기 키를 눌러 돌아오세요.</string>
+    <string name="perm_dialog_indirect">시스템 설정의 보안 메뉴에서 \"알 수 없는 앱 설치\"가 켜져 있는지 확인하세요. 이미 켜져 있다면 \"계속\"을 선택할 수 있습니다.</string>
+    <string name="perm_btn_continue">계속</string>
+    <string name="perm_btn_settings">설정</string>
+    <string name="exit_dialog_title">TVBee 스토어 종료</string>
+    <string name="exit_dialog_message">앱을 종료하시겠습니까?</string>
+    <string name="exit_dialog_message_downloading">진행 중인 다운로드가 있습니다. 종료하면 중단됩니다.</string>
+    <string name="exit_btn_confirm">종료</string>
+    <string name="exit_btn_stay">머무르기</string>
+
+    <!-- Install Manager Messages -->
+    <string name="install_unsupported_device">지원되지 않는 기기입니다</string>
+    <string name="install_failed">설치에 실패했습니다</string>
+    <string name="install_server_unreachable">다운로드 서버에 연결할 수 없습니다. 네트워크를 확인하세요</string>
+    <string name="install_sha256_mismatch">검증 실패: APK SHA-256이 일치하지 않습니다</string>
+    <string name="install_save_failed">APK 파일을 저장할 수 없습니다</string>
+    <string name="install_download_incomplete">다운로드가 완료되지 않았습니다</string>
+    <string name="install_apk_corrupt">APK 패키지가 손상되었습니다</string>
+    <string name="install_downgrade_blocked">더 최신 버전(%1$s)이 이미 설치되어 있습니다</string>
+    <string name="install_sig_conflict_local">설치된 앱과 서명이 다릅니다. 이전 버전을 먼저 제거하세요</string>
+    <string name="install_system_unavailable">시스템 설치 관리자를 실행할 수 없습니다</string>
+    <string name="install_confirm_unavailable">설치 확인 화면을 열 수 없습니다. 다시 시도하세요</string>
+    <string name="install_success_toast">%1$s 설치 완료</string>
+    <string name="install_sig_conflict">서명이 충돌합니다. 기존 앱을 먼저 제거해 주세요</string>
+    <string name="install_incompatible_version">이 버전은 현재 기기와 호환되지 않습니다</string>
+    <string name="install_no_storage">저장 공간이 부족합니다</string>
+</resources>

@@ -139,30 +139,39 @@ class StoreStatsRepository(
 
 fun formatDownloads(count: Long): String {
     if (count <= 0L) return "0"
-    if (AppLocale.isEnglish) {
-        return when {
-            count < 1_000L -> count.toString()
-            count < 1_000_000L -> {
-                val s = String.format(Locale.US, "%.1f", count / 1_000.0).removeSuffix(".0")
-                "${s}K"
-            }
-            else -> {
-                val s = String.format(Locale.US, "%.1f", count / 1_000_000.0).removeSuffix(".0")
-                "${s}M"
-            }
-        }
+    val lang = AppLocale.activeLang
+    fun compact(thousands: String, millions: String): String {
+        if (count < 1_000L) return count.toString()
+        val inMillions = count >= 1_000_000L
+        val value = count / if (inMillions) 1_000_000.0 else 1_000.0
+        val number = String.format(lang.locale, "%.1f", value).removeSuffix(".0").removeSuffix(",0")
+        return number + if (inMillions) millions else thousands
     }
-    return when {
-        count < 10_000L -> String.format(Locale.US, "%,d", count)
-        count < 100_000_000L -> {
-            val v = count / 10_000.0
-            val s = String.format(Locale.US, "%.1f", v).removeSuffix(".0")
-            "${s}万"
+    return when (lang) {
+        AppLang.EN, AppLang.FR -> compact("K", "M")
+        AppLang.ES -> compact(" mil", " M")
+        AppLang.DE -> compact(" Tsd.", " Mio.")
+        AppLang.PT -> compact(" mil", " mi")
+        AppLang.RU -> compact(" тыс.", " млн")
+        AppLang.KO -> when {
+            count < 10_000L -> String.format(Locale.US, "%,d", count)
+            count < 100_000_000L -> "${String.format(Locale.US, "%.1f", count / 10_000.0).removeSuffix(".0")}만"
+            else -> "${String.format(Locale.US, "%.1f", count / 100_000_000.0).removeSuffix(".0")}억"
         }
-        else -> {
-            val v = count / 100_000_000.0
-            val s = String.format(Locale.US, "%.1f", v).removeSuffix(".0")
-            "${s}亿"
+        AppLang.JA -> when {
+            count < 10_000L -> String.format(Locale.US, "%,d", count)
+            count < 100_000_000L -> "${String.format(Locale.US, "%.1f", count / 10_000.0).removeSuffix(".0")}万"
+            else -> "${String.format(Locale.US, "%.1f", count / 100_000_000.0).removeSuffix(".0")}億"
+        }
+        AppLang.ZH_TW -> when {
+            count < 10_000L -> String.format(Locale.US, "%,d", count)
+            count < 100_000_000L -> "${String.format(Locale.US, "%.1f", count / 10_000.0).removeSuffix(".0")}萬"
+            else -> "${String.format(Locale.US, "%.1f", count / 100_000_000.0).removeSuffix(".0")}億"
+        }
+        AppLang.ZH_CN -> when {
+            count < 10_000L -> String.format(Locale.US, "%,d", count)
+            count < 100_000_000L -> "${String.format(Locale.US, "%.1f", count / 10_000.0).removeSuffix(".0")}万"
+            else -> "${String.format(Locale.US, "%.1f", count / 100_000_000.0).removeSuffix(".0")}亿"
         }
     }
 }

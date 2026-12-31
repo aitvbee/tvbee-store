@@ -45,6 +45,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -145,14 +146,14 @@ fun ChartsScreen(
 
     fun tryFocusRank(targetRank: Int): Boolean {
         val req = rankRequesters[targetRank] ?: return false
-        return runCatching { req.requestFocus(); true }.getOrDefault(false)
+        return req.tryFocus()
     }
 
     fun focusActivePill(): Boolean {
         if (list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > 0) {
             scope.launch { list.animateScrollToItem(0) }
         }
-        return runCatching { pillRequesters[boardIdx].requestFocus(); true }.getOrDefault(false)
+        return pillRequesters[boardIdx].tryFocus()
     }
 
     /** Deterministic D-pad key handler for any card at 1-based [rank] in [1..total]. */
@@ -475,7 +476,8 @@ private fun TopThreeBreakoutCard(
                 .padding(start = 42.dp, top = 6.dp, bottom = 6.dp)
                 .then(cardModifier)
                 .returnFocus(focusKey),
-            shape = RoundedCornerShape(24.dp),
+            shape = RoundedCornerShape(24.dp), cornerRadius = 24.dp,
+            behindContent = true,
             focusedScale = 1.0f,
             restElevation = 5.dp,
             focusElevation = 28.dp,
@@ -493,11 +495,7 @@ private fun TopThreeBreakoutCard(
                             0.46f to Color.Transparent,
                         ),
                     )
-                    .border(
-                        width = if (focused) 1.4.dp else 1.dp,
-                        color = if (focused) numColors[1].copy(alpha = 0.52f) else Palette.hairline,
-                        shape = RoundedCornerShape(24.dp),
-                    ),
+                    .then(if (focused) Modifier else Modifier.border(1.dp, Palette.hairline, RoundedCornerShape(24.dp))),
             ) {
                 // Top-right category tag pill
                 CategoryTagPill(
@@ -607,7 +605,11 @@ private fun BreakoutRankCard(
     var focused by remember { mutableStateOf(false) }
     val lift by animateFloatAsState(if (focused) 1f else 0f, tween(FOCUS_MS, easing = TvEase), label = "rankLift")
     val numTop by animateColorAsState(if (focused) accent else Color(0xFFA0A6B4), tween(220), label = "nt")
-    val numBot by animateColorAsState(if (focused) accent.copy(alpha = 0.72f) else Color(0xFF6B7280), tween(220), label = "nb")
+    // Keep the lighter tint opaque so the gold ring cannot show through the numeral.
+    val numBot by animateColorAsState(
+        if (focused) accent.copy(alpha = 0.72f).compositeOver(Palette.cardFocused) else Color(0xFF6B7280),
+        tween(220), label = "nb",
+    )
     val tagTint by animateColorAsState(if (focused) accent else Color(0xFF64748B), tween(220), label = "tt")
     val installed = state is InstallState.Installed
     val focusKey = "chart/${board.id}/rank$rank/${app.id}"
@@ -628,7 +630,8 @@ private fun BreakoutRankCard(
                 .padding(start = 38.dp, top = 5.dp, bottom = 5.dp)
                 .then(cardModifier)
                 .returnFocus(focusKey),
-            shape = RoundedCornerShape(22.dp),
+            shape = RoundedCornerShape(22.dp), cornerRadius = 22.dp,
+            behindContent = true,
             focusedScale = 1.0f,
             restElevation = 4.dp,
             focusElevation = 24.dp,
@@ -640,11 +643,7 @@ private fun BreakoutRankCard(
                 Modifier
                     .fillMaxSize()
                     .background(if (focused) Palette.cardFocused else Palette.cardSolid)
-                    .border(
-                        width = if (focused) 1.3.dp else 1.dp,
-                        color = if (focused) accent.copy(alpha = 0.45f) else Palette.hairline,
-                        shape = RoundedCornerShape(22.dp),
-                    ),
+                    .then(if (focused) Modifier else Modifier.border(1.dp, Palette.hairline, RoundedCornerShape(22.dp))),
             ) {
                 // Top-right category tag pill
                 CategoryTagPill(
